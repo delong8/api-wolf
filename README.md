@@ -22,6 +22,12 @@ npm run build:mac   # macOS arm64: dmg + zip
 npm run build:win   # Windows x64: NSIS exe
 ```
 
+如果 Electron 二进制下载较慢，可指定镜像后重试：
+
+```bash
+ELECTRON_MIRROR=https://npmmirror.com/mirrors/electron/ npm run build:all
+```
+
 构建产物输出到 `release/`，文件名格式为：
 
 ```

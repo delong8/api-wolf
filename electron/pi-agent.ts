@@ -142,7 +142,7 @@ export class PiAgent {
         this.lastFailure = "pi CLI timed out";
         this.unavailableUntil = Date.now() + 30_000;
         finish({ reply: buildFallbackReply(request), source: "local", detail: this.lastFailure });
-      }, 25_000);
+      }, 30_000);
 
       child.stdout?.on("data", (chunk: Buffer) => { stdout += chunk.toString("utf8"); });
       child.stderr?.on("data", (chunk: Buffer) => { stderr += chunk.toString("utf8"); });
