@@ -1,0 +1,52 @@
+{
+  "name": "apiwolf",
+  "productName": "apiwolf",
+  "version": "0.1.0",
+  "description": "apiwolf — a desktop HTTP API client with a built-in pi agent.",
+  "private": true,
+  "main": "dist-electron/electron/main.js",
+  "author": "apiwolf",
+  "license": "MIT",
+  "engines": {
+    "node": ">=22.19"
+  },
+  "scripts": {
+    "dev": "npm run build:electron && concurrently -k \"vite --host 127.0.0.1\" \"wait-on http://127.0.0.1:5173 && cross-env VITE_DEV_SERVER_URL=http://127.0.0.1:5173 electron .\"",
+    "build:electron": "tsc -p tsconfig.electron.json",
+    "build:renderer": "vite build",
+    "build": "npm run build:electron && npm run build:renderer",
+    "prepare:release": "node scripts/prepare-release.cjs",
+    "icon": "python3 scripts/generate-icon.py && iconutil -c icns build/icon.iconset -o build/icon.icns",
+    "build:mac": "npm run prepare:release && npm run build && electron-builder --mac --arm64 --config electron-builder.config.cjs",
+    "build:win": "npm run prepare:release && npm run build && electron-builder --win --x64 --config electron-builder.config.cjs",
+    "build:all": "npm run prepare:release && npm run build && electron-builder --mac --arm64 --config electron-builder.config.cjs && electron-builder --win --x64 --config electron-builder.config.cjs",
+    "start": "electron .",
+    "preview": "vite preview",
+    "test": "vitest run",
+    "test:unit": "vitest run tests/app.test.tsx tests/agent.test.ts tests/request-runner.test.ts",
+    "test:release": "vitest run tests/release-artifacts.test.ts",
+    "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.electron.json --noEmit"
+  },
+  "dependencies": {
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@testing-library/jest-dom": "^6.6.3",
+    "@testing-library/react": "^16.3.0",
+    "@testing-library/user-event": "^14.6.1",
+    "@types/node": "^24.0.0",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^5.2.0",
+    "concurrently": "^9.0.0",
+    "cross-env": "^10.0.0",
+    "electron": "45.5.0",
+    "electron-builder": "26.18.1",
+    "jsdom": "^27.0.0",
+    "typescript": "5.9.3",
+    "vite": "7.3.8",
+    "vitest": "3.2.7",
+    "wait-on": "^8.0.0"
+  }
+}

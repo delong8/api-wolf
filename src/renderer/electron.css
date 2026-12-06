@@ -1,0 +1,70 @@
+html[data-platform="darwin"] body::before {
+  content: "";
+  position: fixed;
+  inset: 0 0 auto 0;
+  height: 28px;
+  z-index: 90;
+  background: #08090c;
+  -webkit-app-region: drag;
+  pointer-events: auto;
+}
+
+html[data-platform="darwin"] .app {
+  height: calc(100dvh - 28px);
+  margin-top: 28px;
+}
+
+html[data-platform="darwin"] .modal-close,
+html[data-platform="darwin"] button,
+html[data-platform="darwin"] input,
+html[data-platform="darwin"] textarea,
+html[data-platform="darwin"] select {
+  -webkit-app-region: no-drag;
+}
+
+#root {
+  height: 100%;
+}
+
+@keyframes scene-in {
+  from { opacity: 0; transform: translateY(9px) scale(0.996); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@keyframes scene-soft {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.scene-enter {
+  animation: scene-in 0.28s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+.scene-enter-soft {
+  animation: scene-soft 0.32s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+.online-dot.local {
+  background: var(--yellow);
+  box-shadow: 0 0 0 3px rgba(245, 198, 90, 0.09), 0 0 8px rgba(245, 198, 90, 0.35);
+}
+
+.build-label {
+  padding: 7px 2px 0;
+  color: var(--text-4);
+  font: 8px var(--mono);
+  letter-spacing: 0.035em;
+  text-align: right;
+  opacity: 0.86;
+}
+
+.history-item:focus-visible,
+.api-item:focus-visible,
+.suggestion:focus-visible {
+  outline-offset: -2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .scene-enter,
+  .scene-enter-soft { animation: none; }
+}

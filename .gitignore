@@ -1,0 +1,8 @@
+node_modules/
+dist/
+dist-electron/
+release/
+release-info.json
+.DS_Store
+*.log
+coverage/

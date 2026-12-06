@@ -1,0 +1,2481 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="color-scheme" content="dark" />
+  <title>apiwolf · API client</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;450;500;600;650;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #08090c;
+      --panel: #0b0d11;
+      --panel-raised: #10131a;
+      --card: #11141a;
+      --line: rgba(255, 255, 255, 0.075);
+      --line-strong: rgba(255, 255, 255, 0.12);
+      --text: #f2f4f8;
+      --text-2: #a3aab7;
+      --text-3: #6a7280;
+      --text-4: #505866;
+      --accent: #ff6a3d;
+      --accent-2: #ff9b79;
+      --accent-soft: rgba(255, 106, 61, 0.12);
+      --green: #5ee6a8;
+      --yellow: #f5c65a;
+      --blue: #7db7ff;
+      --purple: #c99cff;
+      --red: #ff7d7d;
+      --sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      --mono: 'JetBrains Mono', 'SFMono-Regular', ui-monospace, Menlo, monospace;
+      --radius: 14px;
+    }
+
+    * { box-sizing: border-box; }
+    html, body { height: 100%; }
+    body {
+      margin: 0;
+      overflow: hidden;
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--sans);
+      -webkit-font-smoothing: antialiased;
+      text-rendering: optimizeLegibility;
+    }
+    button, input, textarea, select { font: inherit; }
+    button { color: inherit; }
+    button, [role="button"] { -webkit-tap-highlight-color: transparent; }
+    button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-visible {
+      outline: 2px solid rgba(255, 106, 61, 0.55);
+      outline-offset: 2px;
+    }
+    button { -webkit-user-select: none; user-select: none; }
+    ::selection { color: #fff; background: rgba(255, 106, 61, 0.38); }
+    ::-webkit-scrollbar { width: 8px; height: 8px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: #242832; border: 2px solid transparent; background-clip: padding-box; border-radius: 10px; }
+    ::-webkit-scrollbar-thumb:hover { background: #343945; border: 2px solid transparent; background-clip: padding-box; }
+
+    .boot {
+      min-height: 100vh; display: grid; place-items: center; color: var(--text-3);
+      font: 12px var(--mono); letter-spacing: 0.03em;
+    }
+    .app {
+      position: relative;
+      isolation: isolate;
+      display: grid;
+      grid-template-columns: clamp(248px, 19vw, 278px) minmax(0, 1fr) clamp(292px, 23vw, 334px);
+      height: 100dvh;
+      min-height: 640px;
+      min-width: 980px;
+      overflow: hidden;
+      background: var(--bg);
+    }
+    .app::before {
+      content: '';
+      position: absolute; inset: 0; z-index: 0; pointer-events: none;
+      background:
+        radial-gradient(880px 540px at 62% -16%, rgba(255, 106, 61, 0.075), transparent 63%),
+        radial-gradient(640px 500px at 105% 110%, rgba(84, 129, 255, 0.045), transparent 64%);
+    }
+    .sidebar, .center, .rail { position: relative; z-index: 1; min-height: 0; }
+
+    .icon { flex: none; display: block; overflow: visible; }
+    .icon-btn {
+      width: 28px; height: 28px; padding: 0;
+      display: inline-grid; place-items: center;
+      border: 1px solid transparent; border-radius: 7px;
+      background: transparent; color: var(--text-3); cursor: pointer;
+      transition: color 0.15s ease, background 0.15s ease, border-color 0.15s ease;
+    }
+    .icon-btn:hover { color: var(--text); background: rgba(255, 255, 255, 0.055); border-color: rgba(255, 255, 255, 0.055); }
+    .eyebrow {
+      font-size: 9px; font-weight: 600; line-height: 1;
+      letter-spacing: 0.13em; text-transform: uppercase; color: var(--text-3);
+    }
+    kbd {
+      font-family: var(--sans); font-size: 9px; font-weight: 500;
+      color: var(--text-3); background: rgba(255, 255, 255, 0.045);
+      border: 1px solid rgba(255, 255, 255, 0.06); border-radius: 4px;
+      padding: 2px 5px; line-height: 1.2;
+    }
+    .method {
+      flex: none; width: 34px; height: 17px;
+      display: inline-flex; align-items: center; justify-content: center;
+      border-radius: 4px; font-family: var(--mono); font-size: 8.5px;
+      font-weight: 600; letter-spacing: 0.015em;
+    }
+    .method.get { color: #70e7ac; background: rgba(94, 230, 168, 0.09); }
+    .method.post { color: #f6cc68; background: rgba(245, 198, 90, 0.09); }
+    .method.put { color: #8dc3ff; background: rgba(125, 183, 255, 0.09); }
+    .method.patch { color: #cfa7ff; background: rgba(201, 156, 255, 0.09); }
+    .method.delete { color: #ff9494; background: rgba(255, 125, 125, 0.09); }
+    .method.lg { width: auto; min-width: 46px; height: 25px; padding: 0 8px; border-radius: 6px; font-size: 9.5px; }
+    .method.xs { width: 31px; height: 15px; font-size: 7.5px; border-radius: 3px; }
+
+    /* Sidebar */
+    .sidebar {
+      display: flex; flex-direction: column; min-width: 0;
+      border-right: 1px solid var(--line);
+      background: rgba(10, 11, 15, 0.94);
+      backdrop-filter: blur(16px);
+    }
+    .brand {
+      height: 64px; flex: none; padding: 0 13px 0 15px;
+      display: flex; align-items: center; gap: 9px;
+    }
+    .logo { width: 29px; height: 29px; display: block; filter: drop-shadow(0 5px 10px rgba(255, 106, 61, 0.13)); }
+    .brand-lockup { display: flex; align-items: center; gap: 7px; min-width: 0; }
+    .brand-name { font-size: 15px; font-weight: 650; letter-spacing: -0.035em; color: #f6f7fa; }
+    .brand-beta {
+      font-family: var(--mono); font-size: 7px; font-weight: 500; letter-spacing: 0.07em;
+      color: #ffae92; background: rgba(255, 106, 61, 0.09);
+      border: 1px solid rgba(255, 106, 61, 0.14); border-radius: 3px; padding: 2px 4px;
+    }
+    .brand .icon-btn { margin-left: auto; }
+    .workspace {
+      margin: 0 12px 11px; padding: 7px 9px; flex: none;
+      display: flex; align-items: center; gap: 9px;
+      border: 1px solid rgba(255, 255, 255, 0.065); border-radius: 9px;
+      background: linear-gradient(180deg, rgba(255, 255, 255, 0.027), rgba(255, 255, 255, 0.008));
+    }
+    .workspace-avatar {
+      width: 23px; height: 23px; border-radius: 6px; display: grid; place-items: center;
+      font-size: 10px; font-weight: 650; color: #f2b59f;
+      background: linear-gradient(145deg, #2b211e, #1a1718); border: 1px solid rgba(255, 155, 121, 0.16);
+    }
+    .workspace-copy { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+    .workspace-copy span { font-size: 10.5px; font-weight: 550; color: #dfe3e9; }
+    .workspace-copy small { font-size: 8.5px; color: var(--text-3); }
+    .workspace-plan {
+      margin-left: auto; font-family: var(--mono); font-size: 7.5px; font-weight: 500;
+      letter-spacing: 0.06em; color: #aeb6c4; background: rgba(255, 255, 255, 0.05);
+      border-radius: 3px; padding: 2px 4px;
+    }
+    .search-wrap { margin: 0 12px 12px; flex: none; position: relative; }
+    .search-icon { position: absolute; left: 10px; top: 50%; transform: translateY(-50%); color: #6f7786; pointer-events: none; }
+    .search-input {
+      width: 100%; height: 33px; padding: 0 40px 0 31px;
+      color: #e7eaf0; font-size: 10.5px;
+      background: rgba(255, 255, 255, 0.035);
+      border: 1px solid rgba(255, 255, 255, 0.065); border-radius: 8px;
+      transition: border-color 0.16s ease, background 0.16s ease, box-shadow 0.16s ease;
+    }
+    .search-input::placeholder { color: #636b79; }
+    .search-input:focus { outline: none; border-color: rgba(255, 106, 61, 0.3); background: rgba(255, 255, 255, 0.045); box-shadow: 0 0 0 3px rgba(255, 106, 61, 0.055); }
+    .search-kbd { position: absolute; right: 8px; top: 50%; transform: translateY(-50%); font-size: 8px; }
+    .collection-bar { flex: none; padding: 0 15px 6px 17px; display: flex; align-items: center; justify-content: space-between; }
+    .collection-bar .icon-btn { width: 22px; height: 22px; }
+    .collections { flex: 1; min-height: 0; overflow-y: auto; padding: 1px 8px 10px; }
+    .group { margin-bottom: 5px; }
+    .group-head {
+      width: 100%; height: 29px; padding: 0 8px;
+      display: flex; align-items: center; gap: 7px;
+      border: 0; border-radius: 6px; background: transparent;
+      color: #8f97a5; cursor: pointer; text-align: left;
+      transition: color 0.15s ease, background 0.15s ease;
+    }
+    .group-head:hover { color: #c4cad4; background: rgba(255, 255, 255, 0.025); }
+    .group-chevron { color: #555d6b; transition: transform 0.16s ease; }
+    .group.collapsed .group-chevron { transform: rotate(-90deg); }
+    .group-dot { width: 5px; height: 5px; border-radius: 50%; box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.025); }
+    .group-name { font-size: 10px; font-weight: 550; letter-spacing: 0.01em; }
+    .group-count { margin-left: auto; font-family: var(--mono); font-size: 8px; color: #5e6674; background: rgba(255, 255, 255, 0.035); border-radius: 3px; padding: 1px 4px; }
+    .api-list { display: flex; flex-direction: column; gap: 1px; padding: 2px 0 1px; }
+    .api-item {
+      position: relative; width: 100%; height: 33px; padding: 0 8px;
+      display: flex; align-items: center; gap: 8px;
+      border: 1px solid transparent; border-radius: 7px; background: transparent;
+      color: #99a1af; text-align: left; cursor: pointer;
+      transition: background 0.14s ease, color 0.14s ease, border-color 0.14s ease;
+    }
+    .api-item:hover { color: #d9dde5; background: rgba(255, 255, 255, 0.032); }
+    .api-item.active {
+      color: #f7f8fa; border-color: rgba(255, 106, 61, 0.15);
+      background: linear-gradient(90deg, rgba(255, 106, 61, 0.14), rgba(255, 106, 61, 0.045));
+    }
+    .api-item.active::before {
+      content: ''; position: absolute; left: -1px; top: 9px; bottom: 9px; width: 2px;
+      border-radius: 0 3px 3px 0; background: var(--accent); box-shadow: 0 0 10px rgba(255, 106, 61, 0.38);
+    }
+    .api-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 10.8px; font-weight: 450; }
+    .api-draft-dot { margin-left: auto; width: 4px; height: 4px; border-radius: 50%; background: #8b93a0; }
+    .empty-search { padding: 22px 12px; text-align: center; color: var(--text-3); font-size: 10px; line-height: 1.6; }
+    .empty-search strong { display: block; color: var(--text-2); font-weight: 500; margin-bottom: 2px; }
+    .sidebar-footer { flex: none; margin-top: auto; padding: 9px 12px 12px; border-top: 1px solid var(--line); background: rgba(9, 10, 14, 0.6); }
+    .settings-row {
+      width: 100%; height: 34px; padding: 0 9px;
+      display: flex; align-items: center; gap: 8px;
+      border: 1px solid transparent; border-radius: 7px; background: transparent;
+      color: #8e97a5; font-size: 10.5px; cursor: pointer; text-align: left;
+      transition: color 0.15s ease, background 0.15s ease, border-color 0.15s ease;
+    }
+    .settings-row:hover { color: #d8dde5; background: rgba(255, 255, 255, 0.035); border-color: rgba(255, 255, 255, 0.04); }
+    .settings-row kbd { margin-left: auto; font-size: 8px; background: transparent; border-color: transparent; color: #5d6572; }
+    .identity { margin-top: 7px; padding: 8px 6px 0; display: flex; align-items: center; gap: 8px; border-top: 1px solid rgba(255, 255, 255, 0.045); }
+    .avatar {
+      width: 25px; height: 25px; flex: none; border-radius: 50%; display: grid; place-items: center;
+      font-size: 8.5px; font-weight: 650; letter-spacing: 0.02em; color: #1c130f;
+      background: linear-gradient(145deg, #ffc0a7, #ff8058);
+    }
+    .identity-copy { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+    .identity-name { color: #cdd3dd; font-size: 10px; font-weight: 500; }
+    .identity-sub { color: #5d6572; font-size: 8.5px; }
+    .sync-pill { margin-left: auto; display: inline-flex; align-items: center; gap: 4px; font-size: 8px; color: #687180; }
+    .sync-pill i { width: 4px; height: 4px; border-radius: 50%; background: var(--green); box-shadow: 0 0 0 3px rgba(94, 230, 168, 0.06); }
+
+    /* Center */
+    .center { display: flex; flex-direction: column; min-width: 0; overflow: hidden; }
+    .center-scroll {
+      flex: 1; min-height: 0; overflow-y: auto;
+      padding: 19px 24px 2px; scrollbar-gutter: stable;
+    }
+    .crumbs-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 19px; }
+    .crumbs { display: flex; align-items: center; gap: 6px; min-width: 0; color: #626b79; font-size: 10px; }
+    .crumbs .crumb-icon { color: #59616e; }
+    .crumbs .crumb-current { color: #9da5b2; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .crumb-sep { color: #3d444f; margin: 0 1px; }
+    .save-state { flex: none; display: inline-flex; align-items: center; gap: 5px; color: #626b79; font-size: 9.5px; }
+    .save-state .icon { color: #6faf91; }
+    .api-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; margin-top: 13px; }
+    .api-heading-main { min-width: 0; }
+    .api-title-row { display: flex; align-items: center; gap: 9px; min-width: 0; }
+    .api-title {
+      margin: 0; font-size: 23px; font-weight: 650; line-height: 1.2;
+      letter-spacing: -0.035em; color: #f5f6f9;
+      overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
+    }
+    .draft-chip {
+      flex: none; font-family: var(--mono); font-size: 8px; color: #a9b0bc;
+      background: rgba(255, 255, 255, 0.05); border: 1px solid rgba(255, 255, 255, 0.07);
+      border-radius: 4px; padding: 2px 5px;
+    }
+    .head-actions { flex: none; display: flex; align-items: center; gap: 2px; margin-top: 1px; }
+    .star-btn.active { color: #f3c75d; background: rgba(243, 199, 93, 0.07); border-color: rgba(243, 199, 93, 0.09); }
+    .star-btn.active:hover { color: #ffdb84; background: rgba(243, 199, 93, 0.1); }
+    .api-description { margin: 8px 0 0; max-width: 670px; color: #9aa2af; font-size: 11.5px; line-height: 1.65; }
+    .meta-row { display: flex; align-items: center; flex-wrap: wrap; gap: 7px; min-height: 22px; margin-top: 10px; }
+    .pill {
+      display: inline-flex; align-items: center; gap: 5px;
+      height: 21px; padding: 0 7px; border-radius: 5px;
+      border: 1px solid rgba(255, 255, 255, 0.07);
+      background: rgba(255, 255, 255, 0.035); color: #b3bac6; font-size: 9.5px;
+    }
+    .env-pill { border-color: rgba(245, 198, 90, 0.13); background: rgba(245, 198, 90, 0.055); color: #d8c392; }
+    .env-pill .env-dot { width: 5px; height: 5px; border-radius: 50%; background: var(--yellow); box-shadow: 0 0 0 3px rgba(245, 198, 90, 0.055); }
+    .tag-pill { color: #8f98a6; }
+    .meta-divider { width: 1px; height: 12px; background: rgba(255, 255, 255, 0.08); margin: 0 2px; }
+    .run-status { display: inline-flex; align-items: center; gap: 5px; color: #82dbae; font-family: var(--mono); font-size: 9px; }
+    .run-status.error { color: #ff9292; }
+    .run-status .run-dot { width: 4px; height: 4px; border-radius: 50%; background: currentColor; box-shadow: 0 0 0 3px rgba(94, 230, 168, 0.05); }
+    .run-info { color: #65707e; font-size: 9px; }
+    .run-info.mono { font-family: var(--mono); }
+    .run-view { padding: 0; border: 0; background: transparent; color: #e89578; font-size: 9px; cursor: pointer; }
+    .run-view:hover { color: #ffb298; text-decoration: underline; text-underline-offset: 2px; }
+    .url-card {
+      position: relative; height: 47px; margin-top: 13px; padding: 5px 5px 5px 12px;
+      display: flex; align-items: center; gap: 10px;
+      border: 1px solid rgba(255, 255, 255, 0.105); border-radius: 10px;
+      background: #0e1116;
+      box-shadow: 0 9px 28px rgba(0, 0, 0, 0.16), inset 0 1px 0 rgba(255, 255, 255, 0.018);
+      transition: border-color 0.18s ease, box-shadow 0.18s ease;
+    }
+    .url-card:focus-within { border-color: rgba(255, 106, 61, 0.28); box-shadow: 0 9px 28px rgba(0, 0, 0, 0.16), 0 0 0 3px rgba(255, 106, 61, 0.045); }
+    .url-main { display: flex; align-items: center; min-width: 0; overflow: hidden; flex: 1; font-family: var(--mono); font-size: 11px; line-height: 1; }
+    .url-token {
+      flex: none; margin-right: 1px; padding: 4px 5px; border-radius: 4px;
+      color: #ffb394; background: rgba(255, 106, 61, 0.09);
+      border: 1px solid rgba(255, 106, 61, 0.13); font-size: 10px;
+    }
+    .url-path { color: #e8ebf0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+    .url-slash { color: #48505c; }
+    .url-actions { flex: none; display: flex; align-items: center; gap: 4px; }
+    .url-copy { width: 27px; height: 27px; }
+    .send-btn {
+      height: 35px; padding: 0 10px;
+      display: inline-flex; align-items: center; gap: 6px;
+      border: 1px solid rgba(255, 255, 255, 0.14); border-radius: 8px;
+      background: linear-gradient(180deg, #ff7c52, #ff6131); color: #200c06;
+      font-size: 10.5px; font-weight: 650; cursor: pointer;
+      box-shadow: 0 6px 16px rgba(255, 106, 61, 0.19), inset 0 1px 0 rgba(255, 255, 255, 0.25);
+      transition: filter 0.15s ease, transform 0.15s ease, box-shadow 0.15s ease;
+    }
+    .send-btn:hover { filter: brightness(1.05); transform: translateY(-1px); box-shadow: 0 8px 20px rgba(255, 106, 61, 0.24), inset 0 1px 0 rgba(255, 255, 255, 0.25); }
+    .send-btn:active { transform: translateY(0); }
+    .send-btn:disabled { cursor: wait; opacity: 0.8; transform: none; }
+    .send-btn kbd { font-size: 8px; color: rgba(28, 12, 6, 0.65); background: rgba(25, 10, 4, 0.11); border-color: transparent; padding: 2px 4px; }
+    .spinner {
+      width: 12px; height: 12px; border-radius: 50%;
+      border: 1.5px solid rgba(28, 12, 6, 0.24); border-top-color: #241008;
+      animation: spin 0.65s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .shortcut-row { display: flex; align-items: center; gap: 6px; }
+    /* Request properties */
+    .request-section-head {
+      display: flex; align-items: center; justify-content: space-between; gap: 12px;
+      margin: 16px 2px 7px;
+    }
+    .request-section-title {
+      font-size: 9px; font-weight: 600; line-height: 1;
+      letter-spacing: 0.12em; text-transform: uppercase; color: var(--text-3);
+    }
+    .request-section-meta { font-family: var(--mono); font-size: 8.5px; color: #5f6774; }
+    .request-card {
+      overflow: hidden;
+      border: 1px solid var(--line); border-radius: 13px;
+      background: linear-gradient(180deg, #101319 0%, #0e1116 100%);
+      box-shadow: 0 14px 36px rgba(0, 0, 0, 0.13);
+    }
+    .request-head {
+      height: 43px; padding: 0 9px 0 5px; display: flex; align-items: center;
+      border-bottom: 1px solid var(--line);
+    }
+    .request-tabs { display: flex; align-items: stretch; height: 100%; gap: 0; min-width: 0; }
+    .request-tab {
+      position: relative; height: 100%; padding: 0 10px;
+      display: inline-flex; align-items: center; gap: 5px;
+      border: 0; background: transparent; color: #727b89;
+      font-size: 10.5px; font-weight: 500; cursor: pointer;
+      transition: color 0.15s ease;
+    }
+    .request-tab:hover { color: #bcc2cc; }
+    .request-tab.active { color: #f0f2f5; }
+    .request-tab.active::after {
+      content: ''; position: absolute; left: 10px; right: 10px; bottom: -1px; height: 2px;
+      border-radius: 2px 2px 0 0; background: var(--accent);
+      box-shadow: 0 -2px 8px rgba(255, 106, 61, 0.2);
+    }
+    .tab-count {
+      display: inline-flex; align-items: center; justify-content: center;
+      min-width: 14px; height: 14px; padding: 0 4px; border-radius: 3px;
+      font-family: var(--mono); font-size: 7.5px; color: #737c8a;
+      background: rgba(255, 255, 255, 0.045);
+    }
+    .request-head-actions { margin-left: auto; display: flex; align-items: center; gap: 5px; }
+    .ghost-btn {
+      height: 25px; padding: 0 8px; display: inline-flex; align-items: center; gap: 5px;
+      border: 1px solid rgba(255, 255, 255, 0.075); border-radius: 5px;
+      background: rgba(255, 255, 255, 0.025); color: #9aa3b1;
+      font-size: 9.5px; cursor: pointer; transition: color 0.15s ease, border-color 0.15s ease, background 0.15s ease;
+    }
+    .ghost-btn:hover { color: #d6dbe3; border-color: rgba(255, 255, 255, 0.13); background: rgba(255, 255, 255, 0.04); }
+    .tab-note { display: inline-flex; align-items: center; gap: 4px; font-size: 8.5px; color: #5f6876; padding-right: 4px; }
+    .props-table { padding: 0 10px 9px; }
+    .props-header {
+      height: 26px; padding: 0 7px;
+      display: grid; grid-template-columns: 16px minmax(82px, 0.78fr) minmax(0, 1.22fr) 22px;
+      align-items: center; gap: 9px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.04);
+      font-size: 8px; font-weight: 600; letter-spacing: 0.09em; text-transform: uppercase; color: #555e6c;
+    }
+    .prop-row {
+      min-height: 39px; padding: 0 7px;
+      display: grid; grid-template-columns: 16px minmax(82px, 0.78fr) minmax(0, 1.22fr) 22px;
+      align-items: center; gap: 9px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.03);
+      border-radius: 5px;
+      transition: background 0.14s ease;
+    }
+    .prop-row:hover { background: rgba(255, 255, 255, 0.022); }
+    .prop-row.disabled .prop-key, .prop-row.disabled .prop-value { opacity: 0.4; }
+    .prop-check {
+      width: 13px; height: 13px; padding: 0; display: grid; place-items: center;
+      border: 1px solid #343b47; border-radius: 3.5px; background: transparent;
+      color: #1f0e08; cursor: pointer; transition: background 0.13s ease, border-color 0.13s ease;
+    }
+    .prop-check.checked { background: var(--accent); border-color: var(--accent); }
+    .prop-check .icon { opacity: 0; }
+    .prop-check.checked .icon { opacity: 1; }
+    .prop-key {
+      min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
+      font-family: var(--mono); font-size: 10px; color: #c9d0dc;
+    }
+    .prop-value {
+      min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
+      font-family: var(--mono); font-size: 10px; color: #e6e9ee;
+      display: flex; align-items: center;
+    }
+    .template-token {
+      display: inline-block; padding: 1px 4px; border-radius: 3px;
+      color: #ffb08f; background: rgba(255, 106, 61, 0.09);
+      border: 1px solid rgba(255, 106, 61, 0.11); font-size: 9.5px;
+      line-height: 1.45;
+    }
+    .prop-delete { width: 21px; height: 21px; opacity: 0; color: #606977; }
+    .prop-row:hover .prop-delete { opacity: 1; }
+    .prop-delete:hover { color: #ff9898; background: rgba(255, 125, 125, 0.07); }
+    .props-empty { padding: 16px 8px; color: #626b79; font-size: 10px; text-align: center; }
+    .add-row-btn {
+      width: 100%; height: 30px; margin-top: 6px;
+      display: flex; align-items: center; justify-content: center; gap: 5px;
+      border: 1px dashed rgba(255, 255, 255, 0.085); border-radius: 6px;
+      background: transparent; color: #697281; font-size: 9.5px; cursor: pointer;
+      transition: color 0.15s ease, border-color 0.15s ease, background 0.15s ease;
+    }
+    .add-row-btn:hover { color: #d0d5dd; border-color: rgba(255, 106, 61, 0.22); background: rgba(255, 106, 61, 0.035); }
+
+    /* Code */
+    .code-pane { background: #0b0e13; border-top: 1px solid rgba(255, 255, 255, 0.025); }
+    .code-meta {
+      height: 28px; padding: 0 12px; display: flex; align-items: center; gap: 7px;
+      color: #596271; font-family: var(--mono); font-size: 8px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.035);
+    }
+    .code-meta .json-badge {
+      color: #e8b675; background: rgba(245, 198, 90, 0.075);
+      border: 1px solid rgba(245, 198, 90, 0.1); border-radius: 3px; padding: 1px 4px;
+    }
+    .code-meta .code-lines { margin-left: auto; }
+    .code-wrap { display: flex; padding: 10px 0 11px; overflow: auto; }
+    .code-gutter {
+      flex: none; width: 35px; padding: 0 10px 0 0; text-align: right;
+      color: #3b424d; font-family: var(--mono); font-size: 9.5px; line-height: 1.74;
+      user-select: none;
+    }
+    .code-body {
+      flex: 1; min-width: 0; padding: 0 14px 0 8px;
+      color: #cfd5df; font-family: var(--mono); font-size: 10px; line-height: 1.74;
+      white-space: pre; overflow: visible;
+    }
+    .code-line { min-height: 1.74em; }
+    .json-key { color: #8cc6ff; }
+    .json-string { color: #b8dfa4; }
+    .json-number { color: #f2c385; }
+    .json-boolean { color: #d1a5ff; }
+
+    /* Auth */
+    .auth-pane { padding: 14px 14px 15px; display: flex; flex-direction: column; gap: 11px; }
+    .auth-grid { display: grid; grid-template-columns: 152px minmax(0, 1fr); gap: 10px; }
+    .field-label { display: block; margin-bottom: 5px; font-size: 8px; font-weight: 600; letter-spacing: 0.09em; text-transform: uppercase; color: #5f6877; }
+    .select-fake, .token-fake {
+      height: 33px; padding: 0 10px; display: flex; align-items: center; gap: 7px;
+      border: 1px solid rgba(255, 255, 255, 0.075); border-radius: 6px;
+      background: rgba(255, 255, 255, 0.025); color: #ccd2dc; font-size: 10px;
+    }
+    .select-fake .icon { margin-left: auto; color: #616a78; }
+    .token-fake { font-family: var(--mono); font-size: 9.5px; color: #868f9d; }
+    .token-fake .token-dots { letter-spacing: 0.12em; color: #7d8795; }
+    .token-fake .icon { color: #657080; }
+    .token-fake .token-edit { margin-left: auto; font-family: var(--sans); font-size: 8.5px; color: #6d7684; }
+    .auth-note { display: flex; align-items: center; gap: 6px; padding-top: 1px; color: #5f6876; font-size: 9px; }
+    .auth-note .icon { color: #6d8b7d; }
+    .auth-note b { color: #9099a7; font-weight: 500; }
+    /* pi agent chat */
+    .chat {
+      position: relative; flex: 0 0 clamp(286px, 33vh, 338px);
+      margin: 13px 24px 18px; overflow: hidden;
+      display: flex; flex-direction: column; min-height: 0;
+      border: 1px solid rgba(255, 106, 61, 0.16); border-radius: 15px;
+      background: linear-gradient(180deg, #101218 0%, #0d1015 100%);
+      box-shadow: 0 20px 44px rgba(0, 0, 0, 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.02);
+    }
+    .chat::before {
+      content: ''; position: absolute; inset: 0; pointer-events: none; z-index: 0;
+      background: radial-gradient(420px 100px at 18% -5%, rgba(255, 106, 61, 0.1), transparent 72%);
+    }
+    .chat-head {
+      position: relative; z-index: 1; flex: none;
+      height: 47px; padding: 0 12px;
+      display: flex; align-items: center; gap: 8px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+    }
+    .pi-avatar {
+      flex: none; width: 25px; height: 25px; border-radius: 7px;
+      display: grid; place-items: center;
+      color: #200d06; font-family: Georgia, 'Times New Roman', serif; font-size: 15px; font-weight: 700; line-height: 1;
+      background: linear-gradient(145deg, #ffac8b 0%, #ff6d40 55%, #f05225 100%);
+      box-shadow: 0 5px 13px rgba(255, 106, 61, 0.19), inset 0 1px 0 rgba(255, 255, 255, 0.36);
+    }
+    .pi-avatar.small { width: 20px; height: 20px; border-radius: 6px; font-size: 12px; box-shadow: 0 3px 8px rgba(255, 106, 61, 0.15); }
+    .pi-meta { min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+    .pi-name { display: flex; align-items: center; gap: 5px; color: #eef0f4; font-size: 10.8px; font-weight: 600; line-height: 1.25; }
+    .pi-chip {
+      font-family: var(--mono); font-size: 6.5px; font-weight: 500; letter-spacing: 0.07em;
+      color: #ffb59d; background: rgba(255, 106, 61, 0.08);
+      border: 1px solid rgba(255, 106, 61, 0.12); border-radius: 3px; padding: 1px 3px;
+    }
+    .pi-sub { display: flex; align-items: center; gap: 5px; color: #626b79; font-size: 8.5px; }
+    .online-dot { width: 4px; height: 4px; border-radius: 50%; background: var(--green); box-shadow: 0 0 0 3px rgba(94, 230, 168, 0.055); }
+    .chat-head-right { margin-left: auto; display: flex; align-items: center; gap: 5px; min-width: 0; }
+    .chat-context {
+      display: inline-flex; align-items: center; gap: 5px; max-width: 245px; min-width: 0;
+      padding: 3px 5px 3px 3px; border: 1px solid rgba(255, 255, 255, 0.055); border-radius: 4px;
+      background: rgba(255, 255, 255, 0.025); color: #717a88;
+      font-family: var(--mono); font-size: 8px; white-space: nowrap; overflow: hidden;
+    }
+    .chat-context .method { width: 28px; height: 13px; font-size: 7px; border-radius: 3px; }
+    .chat-context .context-path { overflow: hidden; text-overflow: ellipsis; }
+    .chat-reset { width: 24px; height: 24px; }
+    .chat-body { position: relative; z-index: 1; flex: 1; min-height: 0; overflow-y: auto; padding: 12px 13px 4px; scrollbar-gutter: stable; }
+    .msg { display: flex; align-items: flex-start; gap: 7px; margin-bottom: 11px; animation: message-in 0.22s ease-out both; }
+    .msg.user { justify-content: flex-end; margin-bottom: 12px; }
+    .msg-content { max-width: 86%; color: #b7beca; font-size: 10.5px; line-height: 1.62; white-space: pre-wrap; }
+    .msg.assistant .msg-content { padding-top: 1px; }
+    .msg.user .msg-content {
+      max-width: 78%; padding: 6px 9px;
+      color: #f3d3c6; background: rgba(255, 106, 61, 0.105);
+      border: 1px solid rgba(255, 106, 61, 0.14);
+      border-radius: 9px 9px 3px 9px;
+    }
+    .msg-content code {
+      font-family: var(--mono); font-size: 9px; color: #ffc1a9;
+      background: rgba(255, 255, 255, 0.055); border: 1px solid rgba(255, 255, 255, 0.045);
+      border-radius: 3px; padding: 1px 4px;
+    }
+    .msg.user .msg-content code { color: #ffd7c7; background: rgba(0, 0, 0, 0.12); border-color: transparent; }
+    .suggestions { display: flex; flex-wrap: wrap; gap: 5px; margin: -3px 0 9px 27px; }
+    .suggestion {
+      display: inline-flex; align-items: center; gap: 4px; padding: 4px 7px;
+      border: 1px solid rgba(255, 255, 255, 0.07); border-radius: 4px;
+      background: rgba(255, 255, 255, 0.025); color: #8f98a6;
+      font-size: 8.5px; cursor: pointer; transition: color 0.15s ease, border-color 0.15s ease, background 0.15s ease;
+    }
+    .suggestion:hover { color: #ffd0c0; border-color: rgba(255, 106, 61, 0.22); background: rgba(255, 106, 61, 0.05); }
+    .suggestion .icon { color: #c4775c; }
+    .typing-row { display: flex; align-items: center; gap: 7px; padding: 2px 0 4px; animation: message-in 0.18s ease both; }
+    .typing-dots { display: inline-flex; align-items: center; gap: 3px; padding: 5px 7px; border-radius: 5px; background: rgba(255, 255, 255, 0.035); }
+    .typing-dots i { display: block; width: 3.5px; height: 3.5px; border-radius: 50%; background: #8c94a2; animation: typing-blink 1.1s infinite ease-in-out; }
+    .typing-dots i:nth-child(2) { animation-delay: 0.16s; }
+    .typing-dots i:nth-child(3) { animation-delay: 0.32s; }
+    .composer { position: relative; z-index: 1; flex: none; padding: 0 11px 10px; }
+    .composer-box {
+      padding: 7px 7px 6px 9px;
+      border: 1px solid rgba(255, 255, 255, 0.085); border-radius: 10px;
+      background: #15181e;
+      transition: border-color 0.16s ease, box-shadow 0.16s ease;
+    }
+    .composer-box:focus-within { border-color: rgba(255, 106, 61, 0.31); box-shadow: 0 0 0 3px rgba(255, 106, 61, 0.045); }
+    .composer textarea {
+      display: block; width: 100%; height: 25px; min-height: 25px; max-height: 64px;
+      padding: 1px 1px 0; resize: none; border: 0; outline: 0; background: transparent;
+      color: #e6e9ef; font-family: var(--sans); font-size: 10.5px; line-height: 1.5;
+    }
+    .composer textarea::placeholder { color: #59616e; }
+    .composer-bottom { display: flex; align-items: center; gap: 7px; margin-top: 3px; }
+    .composer-hint { display: flex; align-items: center; gap: 4px; color: #555e6b; font-size: 8px; }
+    .composer-hint .spark { color: #c77a5f; }
+    .composer-spacer { flex: 1; }
+    .chat-send {
+      width: 25px; height: 25px; padding: 0; display: grid; place-items: center;
+      border: 0; border-radius: 6px; background: #2a2e37; color: #737c8a;
+      cursor: default; transition: background 0.16s ease, color 0.16s ease, box-shadow 0.16s ease, transform 0.16s ease;
+    }
+    .chat-send.ready {
+      background: var(--accent); color: #211008; cursor: pointer;
+      box-shadow: 0 4px 12px rgba(255, 106, 61, 0.2);
+    }
+    .chat-send.ready:hover { background: #ff7f56; transform: translateY(-1px); }
+    @keyframes message-in { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
+    @keyframes typing-blink { 0%, 65%, 100% { opacity: 0.3; transform: translateY(0); } 30% { opacity: 1; transform: translateY(-1px); } }
+    /* Right rail */
+    .rail {
+      display: flex; flex-direction: column; min-width: 0;
+      border-left: 1px solid var(--line);
+      background: rgba(10, 12, 16, 0.94);
+      backdrop-filter: blur(16px);
+    }
+    .rail-top { flex: none; padding: 17px 13px 13px; border-bottom: 1px solid var(--line); }
+    .rail-heading { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 0 2px 9px; }
+    .rail-eyebrow { display: flex; align-items: center; gap: 6px; color: #7b8492; font-size: 9px; font-weight: 600; letter-spacing: 0.11em; text-transform: uppercase; }
+    .env-badge {
+      font-family: var(--mono); font-size: 6.5px; font-weight: 600; letter-spacing: 0.08em;
+      color: #ffb59c; background: rgba(255, 106, 61, 0.08);
+      border: 1px solid rgba(255, 106, 61, 0.13); border-radius: 3px; padding: 2px 4px;
+    }
+    .rail-tiny { color: #555e6b; font-size: 8.5px; }
+    .env-card {
+      position: relative; border: 1px solid rgba(255, 255, 255, 0.075); border-radius: 12px;
+      background: linear-gradient(180deg, #11141a 0%, #0e1116 100%);
+      box-shadow: 0 10px 26px rgba(0, 0, 0, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.018);
+    }
+    .env-select-wrap { position: relative; z-index: 8; }
+    .env-select {
+      width: 100%; min-height: 52px; padding: 8px 10px 8px 11px;
+      display: flex; align-items: center; gap: 9px;
+      border: 0; border-radius: 12px 12px 0 0; background: transparent;
+      text-align: left; cursor: pointer;
+      transition: background 0.15s ease;
+    }
+    .env-select:hover { background: rgba(255, 255, 255, 0.018); }
+    .env-orb {
+      width: 28px; height: 28px; flex: none; display: grid; place-items: center;
+      border: 1px solid rgba(255, 255, 255, 0.07); border-radius: 8px; background: rgba(255, 255, 255, 0.025);
+    }
+    .env-orb i { width: 7px; height: 7px; border-radius: 50%; box-shadow: 0 0 0 4px rgba(255, 255, 255, 0.028); }
+    .env-select-main { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+    .env-name { display: flex; align-items: center; gap: 6px; font-size: 11.5px; font-weight: 600; color: #e8ebf0; line-height: 1.15; }
+    .env-live { font-family: var(--mono); font-size: 6.5px; font-weight: 500; color: #77cfa5; background: rgba(94, 230, 168, 0.065); border: 1px solid rgba(94, 230, 168, 0.09); border-radius: 3px; padding: 1px 3px; letter-spacing: 0.04em; }
+    .env-host { max-width: 210px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #5d6674; font-family: var(--mono); font-size: 8px; }
+    .env-select > .icon { margin-left: auto; color: #68717f; transition: transform 0.16s ease; }
+    .env-select.open > .icon { transform: rotate(180deg); }
+    .env-pop {
+      position: absolute; left: 7px; right: 7px; top: calc(100% - 4px); z-index: 30;
+      padding: 4px; border: 1px solid rgba(255, 255, 255, 0.11); border-radius: 9px;
+      background: #181b22; box-shadow: 0 22px 46px rgba(0, 0, 0, 0.52);
+      animation: pop-in 0.14s ease-out both;
+    }
+    .env-option {
+      width: 100%; padding: 7px; display: flex; align-items: center; gap: 8px;
+      border: 0; border-radius: 6px; background: transparent; text-align: left; cursor: pointer;
+    }
+    .env-option:hover { background: rgba(255, 255, 255, 0.045); }
+    .env-option.active { background: rgba(255, 106, 61, 0.065); }
+    .env-option .opt-dot { width: 6px; height: 6px; flex: none; border-radius: 50%; }
+    .env-option .opt-copy { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+    .env-option .opt-name { color: #d9dee6; font-size: 9.5px; font-weight: 500; }
+    .env-option .opt-host { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #626b79; font-family: var(--mono); font-size: 7.5px; }
+    .env-option .opt-check { margin-left: auto; color: #ff9a77; }
+    .env-inherit { display: flex; align-items: center; gap: 5px; padding: 7px 11px 0; color: #5e6775; font-size: 8.5px; }
+    .env-inherit .pin-dot { width: 4px; height: 4px; border-radius: 50%; background: #6fb996; }
+    .env-inherit b { color: #818b99; font-weight: 500; }
+    .vars-head { padding: 9px 11px 4px; display: flex; align-items: center; justify-content: space-between; }
+    .vars-title { display: flex; align-items: center; gap: 5px; color: #596270; font-size: 8px; font-weight: 600; letter-spacing: 0.09em; text-transform: uppercase; }
+    .vars-count { display: inline-flex; align-items: center; justify-content: center; min-width: 13px; height: 13px; padding: 0 3px; border-radius: 3px; background: rgba(255, 255, 255, 0.04); color: #6a7381; font-family: var(--mono); font-size: 7px; }
+    .vars-add { width: 20px; height: 20px; }
+    .var-list { padding: 0 5px 4px; }
+    .var-row {
+      height: 32px; padding: 0 6px; display: flex; align-items: center; gap: 7px;
+      border-radius: 5px; transition: background 0.13s ease;
+    }
+    .var-row:hover { background: rgba(255, 255, 255, 0.025); }
+    .var-key { flex: 0 0 74px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #929baa; font-family: var(--mono); font-size: 8.6px; }
+    .var-value { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #dfe3ea; font-family: var(--mono); font-size: 8.2px; }
+    .var-value.secret { color: #9ba4b2; letter-spacing: 0.04em; }
+    .var-actions { flex: none; display: flex; gap: 1px; opacity: 0; transition: opacity 0.13s ease; }
+    .var-row:hover .var-actions, .var-actions.always { opacity: 1; }
+    .var-action { width: 18px; height: 18px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 4px; background: transparent; color: #5f6876; cursor: pointer; }
+    .var-action:hover { color: #d4d9e1; background: rgba(255, 255, 255, 0.055); }
+    .env-foot {
+      height: 31px; padding: 0 11px; display: flex; align-items: center; gap: 5px;
+      border-top: 1px solid rgba(255, 255, 255, 0.04); color: #58616f; font-size: 8px;
+    }
+    .env-foot .icon { color: #658977; }
+
+    /* History */
+    .history { flex: 1; min-height: 0; display: flex; flex-direction: column; padding-top: 14px; }
+    .history-head { flex: none; padding: 0 16px 0 17px; display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+    .history-title { display: flex; align-items: center; gap: 7px; color: #d7dbe3; font-size: 11px; font-weight: 600; }
+    .history-count { display: inline-flex; align-items: center; justify-content: center; min-width: 15px; height: 14px; padding: 0 4px; border-radius: 3px; color: #6c7583; background: rgba(255, 255, 255, 0.045); font-family: var(--mono); font-size: 7px; font-weight: 500; }
+    .history-filters { flex: none; display: flex; gap: 2px; margin: 9px 13px 7px; padding: 3px; border: 1px solid rgba(255, 255, 255, 0.045); border-radius: 6px; background: #12151b; }
+    .hf-btn {
+      flex: 1; height: 22px; display: flex; align-items: center; justify-content: center; gap: 4px;
+      border: 0; border-radius: 4px; background: transparent; color: #626b79; font-size: 8.5px; cursor: pointer;
+      transition: color 0.14s ease, background 0.14s ease;
+    }
+    .hf-btn:hover { color: #a6aeba; }
+    .hf-btn.active { color: #d8dde4; background: rgba(255, 255, 255, 0.055); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.035); }
+    .hf-btn span { color: #5d6674; font-family: var(--mono); font-size: 7px; }
+    .hf-btn.active span { color: #8b95a2; }
+    .history-list { flex: 1; min-height: 0; overflow-y: auto; padding: 0 7px 10px; }
+    .history-day { display: flex; align-items: center; gap: 7px; padding: 7px 8px 4px; color: #515a67; font-size: 7.5px; font-weight: 600; letter-spacing: 0.09em; text-transform: uppercase; }
+    .history-day::after { content: ''; flex: 1; height: 1px; background: rgba(255, 255, 255, 0.035); }
+    .history-item {
+      width: 100%; padding: 7px 8px; display: flex; flex-direction: column; gap: 4px;
+      border: 1px solid transparent; border-radius: 7px; background: transparent;
+      text-align: left; cursor: pointer; transition: background 0.14s ease, border-color 0.14s ease;
+    }
+    .history-item:hover { background: rgba(255, 255, 255, 0.027); border-color: rgba(255, 255, 255, 0.035); }
+    .hi-top { display: flex; align-items: center; gap: 6px; min-width: 0; }
+    .hi-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #c6ccd6; font-size: 9.5px; font-weight: 450; }
+    .hi-status { flex: none; padding: 1px 4px; border-radius: 3px; font-family: var(--mono); font-size: 7.5px; font-weight: 500; }
+    .hi-status.ok { color: #72d9aa; background: rgba(94, 230, 168, 0.065); }
+    .hi-status.err { color: #ff9494; background: rgba(255, 125, 125, 0.065); }
+    .hi-bottom { display: flex; align-items: center; gap: 8px; min-width: 0; padding-left: 37px; }
+    .hi-path { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #596270; font-family: var(--mono); font-size: 7.5px; }
+    .hi-meta { flex: none; color: #505967; font-family: var(--mono); font-size: 7px; }
+    .history-empty { padding: 28px 16px; display: flex; flex-direction: column; align-items: center; gap: 5px; color: #5f6876; font-size: 9px; text-align: center; }
+    .history-empty .icon { color: #4e5662; margin-bottom: 2px; }
+    .history-empty strong { color: #8c95a2; font-size: 9.5px; font-weight: 500; }
+    @keyframes pop-in { from { opacity: 0; transform: translateY(-4px) scale(0.98); } to { opacity: 1; transform: translateY(0) scale(1); } }
+    /* Modals */
+    .overlay {
+      position: fixed; inset: 0; z-index: 80;
+      display: flex; align-items: center; justify-content: center; padding: 24px;
+      background: rgba(4, 5, 8, 0.68); backdrop-filter: blur(10px);
+      animation: overlay-in 0.16s ease-out both;
+    }
+    .modal {
+      width: min(600px, 100%); max-height: calc(100dvh - 48px);
+      display: flex; flex-direction: column; overflow: hidden;
+      border: 1px solid rgba(255, 255, 255, 0.105); border-radius: 15px;
+      background: #101319; box-shadow: 0 32px 90px rgba(0, 0, 0, 0.58);
+      animation: modal-in 0.2s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+    }
+    .modal-head { flex: none; display: flex; align-items: flex-start; gap: 10px; padding: 17px 18px 15px; border-bottom: 1px solid var(--line); }
+    .modal-icon { width: 29px; height: 29px; flex: none; display: grid; place-items: center; border-radius: 7px; color: #ffad90; background: rgba(255, 106, 61, 0.075); border: 1px solid rgba(255, 106, 61, 0.1); }
+    .modal-title-wrap { min-width: 0; flex: 1; }
+    .modal-title { margin: 0; color: #f0f2f6; font-size: 13px; font-weight: 600; letter-spacing: -0.015em; line-height: 1.35; }
+    .modal-sub { margin: 3px 0 0; color: #6d7684; font-size: 9.5px; line-height: 1.5; }
+    .modal-close { flex: none; margin: -2px -2px 0 4px; }
+    .modal-body { flex: 1; min-height: 0; overflow-y: auto; padding: 16px 18px 18px; }
+    .modal-foot { flex: none; min-height: 56px; padding: 10px 18px; display: flex; align-items: center; gap: 8px; border-top: 1px solid var(--line); background: rgba(255, 255, 255, 0.012); }
+    .modal-foot-note { margin-right: auto; color: #5a6371; font-size: 8.5px; }
+    .btn {
+      height: 31px; padding: 0 11px; display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+      border: 1px solid rgba(255, 255, 255, 0.085); border-radius: 6px;
+      background: rgba(255, 255, 255, 0.035); color: #c1c7d1; font-size: 9.5px; font-weight: 500; cursor: pointer;
+      transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+    }
+    .btn:hover { background: rgba(255, 255, 255, 0.055); border-color: rgba(255, 255, 255, 0.13); color: #eef0f4; }
+    .btn.primary { border-color: rgba(255, 255, 255, 0.16); background: linear-gradient(180deg, #ff8058, #ff6537); color: #210e07; font-weight: 650; box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22); }
+    .btn.primary:hover { background: linear-gradient(180deg, #ff906b, #ff7449); color: #180902; }
+    .settings-section + .settings-section { margin-top: 17px; padding-top: 15px; border-top: 1px solid rgba(255, 255, 255, 0.055); }
+    .settings-section-title { margin-bottom: 5px; color: #8e98a6; font-size: 8px; font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase; }
+    .setting-row { min-height: 42px; display: flex; align-items: center; gap: 14px; padding: 6px 0; border-bottom: 1px solid rgba(255, 255, 255, 0.035); }
+    .setting-row:last-child { border-bottom: 0; }
+    .setting-copy { min-width: 0; flex: 1; }
+    .setting-name { display: block; color: #d7dce4; font-size: 10.5px; line-height: 1.4; }
+    .setting-desc { display: block; margin-top: 1px; color: #626b79; font-size: 8.8px; line-height: 1.45; }
+    .select-input {
+      height: 29px; min-width: 108px; padding: 0 24px 0 8px;
+      appearance: none; -webkit-appearance: none;
+      color: #c7cdd6; background: #171a21 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='10' viewBox='0 0 24 24' fill='none' stroke='%236c7583' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") no-repeat right 8px center;
+      border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 5px; font-size: 9.5px; cursor: pointer;
+    }
+    .switch { width: 30px; height: 17px; flex: none; position: relative; padding: 0; border: 1px solid rgba(255, 255, 255, 0.09); border-radius: 10px; background: #252a33; cursor: pointer; transition: background 0.16s ease, border-color 0.16s ease; }
+    .switch::after { content: ''; position: absolute; top: 2px; left: 2px; width: 11px; height: 11px; border-radius: 50%; background: #7c8492; transition: transform 0.16s ease, background 0.16s ease; }
+    .switch.on { background: rgba(255, 106, 61, 0.8); border-color: rgba(255, 106, 61, 0.8); }
+    .switch.on::after { transform: translateX(13px); background: #2a1007; }
+    @keyframes overlay-in { from { opacity: 0; } to { opacity: 1; } }
+    @keyframes modal-in { from { opacity: 0; transform: translateY(8px) scale(0.985); } to { opacity: 1; transform: translateY(0) scale(1); } }
+
+    /* Response modal */
+    .response-modal { width: min(740px, 100%); }
+    .response-head { align-items: center; padding: 14px 16px; }
+    .resp-identity { display: flex; align-items: center; gap: 8px; min-width: 0; flex: 1; }
+    .resp-identity-copy { min-width: 0; }
+    .resp-title { color: #eef0f4; font-size: 11.5px; font-weight: 550; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .resp-path { margin-top: 2px; color: #626c7a; font-family: var(--mono); font-size: 8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .resp-metrics { flex: none; display: flex; align-items: center; gap: 5px; margin-left: 8px; }
+    .resp-status { padding: 3px 6px; border-radius: 4px; font-family: var(--mono); font-size: 8.5px; font-weight: 500; }
+    .resp-status.ok { color: #7de4b1; background: rgba(94, 230, 168, 0.075); border: 1px solid rgba(94, 230, 168, 0.09); }
+    .resp-status.err { color: #ff9999; background: rgba(255, 125, 125, 0.075); border: 1px solid rgba(255, 125, 125, 0.09); }
+    .resp-metric { color: #737c8a; font-family: var(--mono); font-size: 8px; padding: 0 2px; }
+    .resp-toolbar { flex: none; height: 38px; padding: 0 10px; display: flex; align-items: center; gap: 6px; border-bottom: 1px solid var(--line); background: rgba(255, 255, 255, 0.012); }
+    .resp-tabs { display: flex; align-self: stretch; gap: 2px; }
+    .resp-tab { position: relative; padding: 0 9px; border: 0; background: transparent; color: #687280; font-size: 9px; cursor: pointer; }
+    .resp-tab:hover { color: #b8c0ca; }
+    .resp-tab.active { color: #e8ebf0; }
+    .resp-tab.active::after { content: ''; position: absolute; left: 9px; right: 9px; bottom: -1px; height: 2px; background: var(--accent); }
+    .resp-body { flex: 1; min-height: 0; display: flex; overflow: hidden; }
+    .resp-code { flex: 1; overflow: auto; background: #0a0d12; max-height: 49vh; }
+    .resp-code .code-wrap { padding-top: 12px; padding-bottom: 14px; }
+    .resp-code .code-body { font-size: 10px; line-height: 1.75; }
+    .resp-code .code-gutter { font-size: 9.5px; line-height: 1.75; }
+    .resp-headers { flex: 1; overflow-y: auto; padding: 5px 16px 12px; }
+    .resp-header-row { display: grid; grid-template-columns: 180px minmax(0, 1fr); gap: 14px; padding: 9px 0; border-bottom: 1px solid rgba(255, 255, 255, 0.035); }
+    .resp-header-key { color: #8c96a5; font-family: var(--mono); font-size: 8.5px; }
+    .resp-header-value { color: #c9d0da; font-family: var(--mono); font-size: 8.5px; word-break: break-all; }
+    .response-foot { min-height: 42px; padding: 8px 16px; display: flex; align-items: center; gap: 7px; border-top: 1px solid var(--line); color: #596270; font-size: 8.5px; }
+    .response-foot .icon { color: #5f7f6e; }
+    .response-foot .demo-tag { margin-left: auto; color: #5d6674; border: 1px solid rgba(255, 255, 255, 0.06); border-radius: 3px; padding: 2px 4px; font-family: var(--mono); font-size: 7px; }
+
+    /* Toast */
+    .toast {
+      position: fixed; left: 50%; bottom: 21px; z-index: 120; transform: translateX(-50%);
+      display: flex; align-items: center; gap: 7px; padding: 8px 12px 8px 8px;
+      border: 1px solid rgba(255, 255, 255, 0.105); border-radius: 8px;
+      background: #1b1f27; color: #e2e6ed; font-size: 9.5px;
+      box-shadow: 0 15px 40px rgba(0, 0, 0, 0.44); animation: toast-in 0.22s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+      white-space: nowrap;
+    }
+    .toast-icon { width: 18px; height: 18px; display: grid; place-items: center; border-radius: 50%; color: #4ed49a; background: rgba(94, 230, 168, 0.085); }
+    @keyframes toast-in { from { opacity: 0; transform: translateX(-50%) translateY(7px); } to { opacity: 1; transform: translateX(-50%) translateY(0); } }
+
+    @media (max-width: 1250px) {
+      .center-scroll { padding-left: 19px; padding-right: 19px; }
+      .chat { margin-left: 19px; margin-right: 19px; }
+      .chat-context { max-width: 188px; }
+      .api-title { font-size: 21px; }
+    }
+    @media (max-width: 1080px) {
+      .app { grid-template-columns: 238px minmax(0, 1fr) 278px; }
+      .search-kbd { display: none; }
+      .search-input { padding-right: 10px; }
+      .chat-context { display: none; }
+      .send-btn kbd { display: none; }
+      .api-description { font-size: 11px; }
+      .env-host { max-width: 170px; }
+      .var-key { flex-basis: 68px; }
+    }
+    @media (max-height: 760px) {
+      .chat { flex-basis: 258px; margin-bottom: 13px; }
+      .brand { height: 57px; }
+      .workspace { margin-bottom: 8px; }
+      .rail-top { padding-top: 13px; }
+      .history { padding-top: 11px; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { animation-duration: 0.001ms !important; animation-iteration-count: 1 !important; transition-duration: 0.001ms !important; }
+    }
+  </style>
+</head>
+<body>
+  <div id="root"><div class="boot">Loading apiwolf…</div></div>
+
+  <script crossorigin src="https://unpkg.com/react@18.3.1/umd/react.production.min.js"></script>
+  <script crossorigin src="https://unpkg.com/react-dom@18.3.1/umd/react-dom.production.min.js"></script>
+  <script src="https://unpkg.com/@babel/standalone@7.26.4/babel.min.js"></script>
+  <script type="text/babel" data-presets="react">
+    const ENVIRONMENT_SEED = {
+      Sandbox: {
+        name: 'Sandbox',
+        tone: '#f5c65a',
+        host: 'api.sandbox.atlas.dev',
+        vars: [
+          { key: 'base_url', value: 'https://api.sandbox.atlas.dev', secret: false },
+          { key: 'api_key', value: 'sk_test_demo_4f2a9c71', secret: true },
+          { key: 'account_id', value: 'acct_7f21', secret: false },
+          { key: 'request_id', value: 'req_demo_9c2', secret: false }
+        ]
+      },
+      Production: {
+        name: 'Production',
+        tone: '#5ee6a8',
+        host: 'api.atlas.dev',
+        vars: [
+          { key: 'base_url', value: 'https://api.atlas.dev', secret: false },
+          { key: 'api_key', value: 'sk_live_demo_9a73b2e1', secret: true },
+          { key: 'account_id', value: 'acct_live_41', secret: false },
+          { key: 'request_id', value: 'req_demo_4f8', secret: false }
+        ]
+      },
+      Local: {
+        name: 'Local',
+        tone: '#7db7ff',
+        host: 'localhost:8787',
+        vars: [
+          { key: 'base_url', value: 'http://localhost:8787', secret: false },
+          { key: 'api_key', value: 'local_dev_key', secret: true },
+          { key: 'account_id', value: 'acct_local', secret: false },
+          { key: 'debug', value: 'true', secret: false }
+        ]
+      }
+    };
+
+    const BASE_GROUPS = [
+      {
+        id: 'payments', name: 'Payments', color: '#f5c65a',
+        apis: [
+          {
+            id: 'create-charge', method: 'POST', name: 'Create charge', path: '/v1/charges', env: 'Sandbox',
+            tag: 'Payment Intents', sendStatus: 200, last: { status: 200, duration: 342, time: '2 min ago' },
+            description: 'Create a new charge for a customer. Supports idempotent retries, saved payment methods, and automatic receipts.'
+          },
+          {
+            id: 'get-balance', method: 'GET', name: 'Get balance', path: '/v1/balance', env: 'Production',
+            tag: 'Balances', sendStatus: 200, last: { status: 200, duration: 118, time: '11:08' },
+            description: 'Retrieve the current account balance, grouped by currency and settlement status.'
+          },
+          {
+            id: 'list-transactions', method: 'GET', name: 'List transactions', path: '/v1/transactions', env: 'Production',
+            tag: 'Transactions', sendStatus: 200, last: { status: 200, duration: 526, time: 'Yesterday' },
+            description: 'Return a paginated list of transactions with cursor-based pagination and flexible filters.'
+          },
+          {
+            id: 'refund-payment', method: 'POST', name: 'Refund payment', path: '/v1/refunds', env: 'Sandbox',
+            tag: 'Refunds', sendStatus: 200, last: { status: 200, duration: 231, time: 'Yesterday' },
+            description: 'Refund all or part of a settled charge. Refunds are idempotent when an idempotency key is supplied.'
+          }
+        ]
+      },
+      {
+        id: 'identity', name: 'Identity', color: '#7db7ff',
+        apis: [
+          {
+            id: 'exchange-token', method: 'POST', name: 'Exchange token', path: '/v1/oauth/token', env: 'Sandbox',
+            tag: 'OAuth', sendStatus: 201, last: { status: 201, duration: 204, time: '09:31' },
+            description: 'Exchange client credentials for a short-lived access token scoped to this workspace.'
+          },
+          {
+            id: 'current-session', method: 'GET', name: 'Current session', path: '/v1/me', env: 'Production',
+            tag: 'Sessions', sendStatus: 200, last: null,
+            description: 'Inspect the identity, roles, and workspace attached to the current access token.'
+          },
+          {
+            id: 'revoke-key', method: 'DELETE', name: 'Revoke API key', path: '/v1/keys/{key_id}', env: 'Production',
+            tag: 'API keys', sendStatus: 204, last: null,
+            description: 'Permanently revoke an API key. In-flight requests authenticated with the key are not interrupted.'
+          }
+        ]
+      },
+      {
+        id: 'webhooks', name: 'Webhooks', color: '#c99cff',
+        apis: [
+          {
+            id: 'replay-webhook', method: 'POST', name: 'Replay webhook', path: '/v1/webhooks/replay', env: 'Sandbox',
+            tag: 'Webhooks', sendStatus: 202, last: { status: 202, duration: 88, time: 'Yesterday' },
+            description: 'Re-deliver a stored webhook event to a selected endpoint without duplicating side effects.'
+          },
+          {
+            id: 'list-events', method: 'GET', name: 'List events', path: '/v1/events', env: 'Production',
+            tag: 'Events', sendStatus: 200, last: { status: 200, duration: 194, time: 'Yesterday' },
+            description: 'List webhook events emitted by the workspace, newest first.'
+          }
+        ]
+      },
+      {
+        id: 'platform', name: 'Platform', color: '#5ee6a8',
+        apis: [
+          {
+            id: 'service-health', method: 'GET', name: 'Service health', path: '/v1/health', env: 'Local',
+            tag: 'Health', sendStatus: 200, last: null,
+            description: 'Check the availability of the API edge, database, and background workers.'
+          },
+          {
+            id: 'api-versions', method: 'GET', name: 'API versions', path: '/v1/versions', env: 'Production',
+            tag: 'Platform', sendStatus: 200, last: null,
+            description: 'List every API version exposed to this workspace and their lifecycle status.'
+          },
+          {
+            id: 'usage-report', method: 'GET', name: 'Usage report', path: '/v1/usage', env: 'Production',
+            tag: 'Usage', sendStatus: 200, last: { status: 200, duration: 611, time: 'Nov 30' },
+            description: 'Aggregate request volume, error rate, and metered usage over a date range.'
+          }
+        ]
+      }
+    ];
+
+    const COMMON_HEADERS = [
+      { key: 'Authorization', value: 'Bearer {{api_key}}', enabled: true },
+      { key: 'Content-Type', value: 'application/json', enabled: true },
+      { key: 'X-Atlas-Version', value: '2026-04-10', enabled: true }
+    ];
+
+    const REQUEST_TEMPLATES = {
+      'create-charge': {
+        params: [
+          { key: 'expand[]', value: 'latest_charge', enabled: true },
+          { key: 'idempotency_key', value: '{{request_id}}', enabled: true },
+          { key: 'capture', value: 'true', enabled: false }
+        ],
+        body: {
+          amount: 2400,
+          currency: 'usd',
+          customer: '{{customer_id}}',
+          description: 'Pro plan · December',
+          metadata: { order_id: 'ord_8f2c' }
+        }
+      },
+      'get-balance': {
+        params: [
+          { key: 'currency', value: 'usd', enabled: true },
+          { key: 'expand[]', value: 'available', enabled: true }
+        ],
+        body: null
+      },
+      'list-transactions': {
+        params: [
+          { key: 'limit', value: '20', enabled: true },
+          { key: 'starting_after', value: '{{cursor}}', enabled: true },
+          { key: 'status', value: 'succeeded', enabled: true }
+        ],
+        body: null
+      },
+      'refund-payment': {
+        params: [
+          { key: 'expand[]', value: 'charge', enabled: true }
+        ],
+        body: { charge: 'ch_3Qx8k2F9aZ', amount: 1200, reason: 'requested_by_customer' }
+      },
+      'exchange-token': {
+        params: [],
+        body: { grant_type: 'client_credentials', scope: 'payments:write webhooks:read' }
+      },
+      'current-session': {
+        params: [{ key: 'include', value: 'workspace,roles', enabled: true }],
+        body: null
+      },
+      'revoke-key': {
+        params: [],
+        body: null
+      },
+      'replay-webhook': {
+        params: [],
+        body: { event_id: 'evt_9f2c41', endpoint: '{{base_url}}/webhooks', force: false }
+      },
+      'list-events': {
+        params: [
+          { key: 'limit', value: '10', enabled: true },
+          { key: 'type', value: 'charge.succeeded', enabled: true },
+          { key: 'created[gte]', value: '2026-12-01', enabled: false }
+        ],
+        body: null
+      },
+      'service-health': {
+        params: [
+          { key: 'verbose', value: 'true', enabled: true },
+          { key: 'region', value: 'us-east-1', enabled: true }
+        ],
+        body: null
+      },
+      'api-versions': { params: [], body: null },
+      'usage-report': {
+        params: [
+          { key: 'from', value: '2026-11-01', enabled: true },
+          { key: 'to', value: '2026-12-01', enabled: true },
+          { key: 'group_by', value: 'endpoint', enabled: true }
+        ],
+        body: null
+      }
+    };
+
+    const RESPONSE_BODIES = {
+      'create-charge': {
+        id: 'ch_3Qx8k2F9aZ', object: 'charge', amount: 2400, currency: 'usd',
+        status: 'succeeded', customer: 'cus_N7r2x', description: 'Pro plan · December',
+        livemode: false, receipt_email: 'finance@atlas.dev', created: '2026-12-06T12:42:08Z'
+      },
+      'get-balance': {
+        object: 'balance', livemode: false,
+        available: [{ amount: 1842300, currency: 'usd' }],
+        pending: [{ amount: 48900, currency: 'usd' }],
+        connect_reserved: [{ amount: 0, currency: 'usd' }]
+      },
+      'list-transactions': {
+        object: 'list', url: '/v1/transactions', has_more: true,
+        data: [
+          { id: 'txn_8a2c1', amount: 2400, currency: 'usd', status: 'succeeded' },
+          { id: 'txn_8a1f9', amount: 1200, currency: 'usd', status: 'refunded' }
+        ]
+      },
+      'refund-payment': {
+        id: 're_3Qx9m4LkP', object: 'refund', amount: 1200, currency: 'usd',
+        charge: 'ch_3Qx8k2F9aZ', reason: 'requested_by_customer', status: 'succeeded'
+      },
+      'exchange-token': {
+        access_token: 'at_demo_8c1f7b02', token_type: 'Bearer', expires_in: 3600,
+        scope: 'payments:write webhooks:read'
+      },
+      'current-session': {
+        id: 'usr_5f8c2', object: 'user', email: 'dev@atlas.dev', name: 'Will Lin',
+        workspace: { id: 'ws_atlas', name: 'Atlas Labs', role: 'admin' }
+      },
+      'revoke-key': {
+        id: 'key_9d3f', object: 'api_key', revoked: true, revoked_at: '2026-12-06T12:42:08Z'
+      },
+      'replay-webhook': {
+        event_id: 'evt_9f2c41', replayed: true, endpoint: 'https://api.sandbox.atlas.dev/webhooks',
+        delivered_at: '2026-12-06T12:42:08Z', attempts: 1
+      },
+      'list-events': {
+        object: 'list', url: '/v1/events', has_more: false,
+        data: [
+          { id: 'evt_9f2c41', type: 'charge.succeeded', created: '2026-12-06T12:42:08Z' },
+          { id: 'evt_9f1a88', type: 'invoice.paid', created: '2026-12-05T18:03:11Z' }
+        ]
+      },
+      'service-health': {
+        status: 'ok', version: '2026.12.1', region: 'us-east-1',
+        services: { api: 'operational', database: 'operational', workers: 'degraded' },
+        latency_ms: 42
+      },
+      'api-versions': {
+        object: 'list', default: '2026-04-10',
+        data: [
+          { version: '2026-04-10', status: 'current' },
+          { version: '2025-09-01', status: 'supported' }
+        ]
+      },
+      'usage-report': {
+        object: 'usage_report', period: { from: '2026-11-01', to: '2026-12-01' },
+        requests: 184230, error_rate: 0.0042, p95_latency_ms: 188,
+        by_endpoint: [
+          { endpoint: '/v1/charges', requests: 92210 },
+          { endpoint: '/v1/transactions', requests: 45022 }
+        ]
+      }
+    };
+
+    const INITIAL_HISTORY = [
+      { id: 'run_01', apiId: 'create-charge', method: 'POST', name: 'Create charge', path: '/v1/charges', status: 200, duration: 342, time: '12:42', date: 'Today' },
+      { id: 'run_02', apiId: 'get-balance', method: 'GET', name: 'Get balance', path: '/v1/balance', status: 200, duration: 118, time: '11:08', date: 'Today' },
+      { id: 'run_03', apiId: 'exchange-token', method: 'POST', name: 'Exchange token', path: '/v1/oauth/token', status: 201, duration: 204, time: '09:31', date: 'Today' },
+      { id: 'run_04', apiId: 'list-transactions', method: 'GET', name: 'List transactions', path: '/v1/transactions', status: 200, duration: 526, time: '17:46', date: 'Yesterday' },
+      { id: 'run_05', apiId: 'refund-payment', method: 'POST', name: 'Refund payment', path: '/v1/refunds', status: 402, duration: 231, time: '17:20', date: 'Yesterday' },
+      { id: 'run_06', apiId: 'replay-webhook', method: 'POST', name: 'Replay webhook', path: '/v1/webhooks/replay', status: 202, duration: 88, time: '15:04', date: 'Yesterday' }
+    ];
+
+    const DEFAULT_SETTINGS = {
+      timeout: '30 seconds',
+      followRedirects: true,
+      verifySSL: true,
+      autoIdempotency: true,
+      saveHistory: true,
+      diagnostics: false
+    };
+    const { useState, useEffect, useMemo, useRef } = React;
+
+    const clone = (value) => JSON.parse(JSON.stringify(value));
+    const flattenApis = (groups) => groups.flatMap((group) => group.apis);
+    const methodClass = (method) => String(method || 'get').toLowerCase();
+
+    const STATUS_TEXT = {
+      200: 'OK', 201: 'Created', 202: 'Accepted', 204: 'No Content',
+      400: 'Bad Request', 401: 'Unauthorized', 402: 'Payment Required',
+      403: 'Forbidden', 404: 'Not Found', 422: 'Unprocessable', 500: 'Server Error'
+    };
+
+    const statusLabel = (status) => `${status} ${STATUS_TEXT[status] || ''}`.trim();
+
+    function makeRequestConfig(api) {
+      const template = REQUEST_TEMPLATES[api.id] || { params: [], body: null };
+      const addIds = (rows, kind) => (rows || []).map((row, index) => ({
+        ...row,
+        id: `${api.id}-${kind}-${index}`,
+        enabled: row.enabled !== false
+      }));
+      return {
+        params: addIds(template.params, 'param'),
+        headers: addIds(template.headers || COMMON_HEADERS, 'header'),
+        body: template.body ? clone(template.body) : null,
+        auth: { type: 'Bearer token', value: '{{api_key}}' }
+      };
+    }
+
+    function makeInitialRequestStore() {
+      const store = {};
+      flattenApis(BASE_GROUPS).forEach((api) => { store[api.id] = makeRequestConfig(api); });
+      return store;
+    }
+
+    function makeInitialRuns() {
+      const runs = {};
+      flattenApis(BASE_GROUPS).forEach((api) => { runs[api.id] = api.last ? clone(api.last) : null; });
+      return runs;
+    }
+
+    function buildResponse(apiId, status) {
+      if (status >= 400) {
+        return {
+          error: {
+            type: status === 402 ? 'card_error' : 'api_error',
+            code: status === 402 ? 'card_declined' : 'request_failed',
+            message: status === 402 ? 'The test card was declined by the issuer.' : 'The request could not be completed.',
+            request_id: 'req_demo_9c2'
+          }
+        };
+      }
+      return RESPONSE_BODIES[apiId] || {
+        ok: true, status, request_id: 'req_demo_9c2', message: 'Demo request completed.'
+      };
+    }
+
+    function maskSecret(value) {
+      const tail = String(value || '').slice(-4);
+      return `••••••••••${tail}`;
+    }
+
+    function initialChat(api, envName) {
+      return [{
+        id: `welcome-${api.id}`,
+        role: 'assistant',
+        content: `I'm looking at \`${api.method} ${api.path}\`. I can adjust the request, explain the contract, or run it against ${envName}.`
+      }];
+    }
+
+    function groupHistory(items) {
+      const groups = [];
+      items.forEach((item) => {
+        let group = groups.find((entry) => entry.date === item.date);
+        if (!group) {
+          group = { date: item.date, items: [] };
+          groups.push(group);
+        }
+        group.items.push(item);
+      });
+      return groups;
+    }
+
+    function byteSize(value) {
+      const size = new Blob([JSON.stringify(value, null, 2)]).size;
+      return size < 1024 ? `${size} B` : `${(size / 1024).toFixed(1)} KB`;
+    }
+
+    function clockNow() {
+      return new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    }
+
+    function copyToClipboard(value, done) {
+      const fallback = () => {
+        try {
+          const area = document.createElement('textarea');
+          area.value = value;
+          area.style.position = 'fixed';
+          area.style.opacity = '0';
+          document.body.appendChild(area);
+          area.select();
+          document.execCommand('copy');
+          document.body.removeChild(area);
+          done();
+        } catch (error) {
+          done('Copy is unavailable in this browser.');
+        }
+      };
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(value).then(() => done()).catch(fallback);
+      } else {
+        fallback();
+      }
+    }
+    function Icon({ name, size = 14, strokeWidth = 1.7, className = '' }) {
+      let content = null;
+      switch (name) {
+        case 'search':
+          content = <><circle cx='11' cy='11' r='7' /><path d='m20 20-3.6-3.6' /></>;
+          break;
+        case 'plus':
+          content = <path d='M12 5v14M5 12h14' />;
+          break;
+        case 'settings':
+          content = <><path d='M4 6h5M15 6h5M4 12h8M18 12h2M4 18h2M12 18h8' /><circle cx='12' cy='6' r='2.3' /><circle cx='16' cy='12' r='2.3' /><circle cx='9' cy='18' r='2.3' /></>;
+          break;
+        case 'chevronDown':
+          content = <path d='m6 9 6 6 6-6' />;
+          break;
+        case 'copy':
+          content = <><rect x='8' y='8' width='12' height='12' rx='2' /><path d='M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2' /></>;
+          break;
+        case 'play':
+          content = <path d='M7 4.7v14.6L20 12 7 4.7Z' />;
+          break;
+        case 'sparkles':
+          content = <><path d='m12 3-1.8 5.2L5 10l5.2 1.8L12 17l1.8-5.2L19 10l-5.2-1.8L12 3Z' /><path d='M5 3v4M3 5h4M19 17v4M17 19h4' /></>;
+          break;
+        case 'clock':
+          content = <><circle cx='12' cy='12' r='9' /><path d='M12 7v5l3 2' /></>;
+          break;
+        case 'check':
+          content = <path d='m5 12 4 4L19 6' />;
+          break;
+        case 'eye':
+          content = <><path d='M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z' /><circle cx='12' cy='12' r='3' /></>;
+          break;
+        case 'eyeOff':
+          content = <><path d='m3 3 18 18' /><path d='M10.6 10.6a2 2 0 0 0 2.8 2.8' /><path d='M9.9 5.2c.7-.1 1.4-.2 2.1-.2 6.5 0 10 7 10 7a18 18 0 0 1-2.1 3.2' /><path d='M6.6 6.6C3.6 8.4 2 12 2 12s3.5 7 10 7c1.4 0 2.7-.3 3.8-.8' /></>;
+          break;
+        case 'star':
+          content = <path d='m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1-5.4-2.9-5.4 2.9 1-6.1-4.4-4.3 6.1-.9L12 3Z' />;
+          break;
+        case 'x':
+          content = <path d='M6 6l12 12M18 6 6 18' />;
+          break;
+        case 'globe':
+          content = <><circle cx='12' cy='12' r='9' /><path d='M3 12h18M12 3c2.4 2.5 3.6 5.5 3.6 9S14.4 18.5 12 21c-2.4-2.5-3.6-5.5-3.6-9S9.6 5.5 12 3Z' /></>;
+          break;
+        case 'lock':
+          content = <><rect x='4' y='10' width='16' height='10' rx='2' /><path d='M8 10V7a4 4 0 0 1 8 0v3' /></>;
+          break;
+        case 'arrowUp':
+          content = <path d='M12 19V5m0 0-6 6m6-6 6 6' />;
+          break;
+        case 'trash':
+          content = <><path d='M4 7h16M9 7V4h6v3M7 7l1 13h8l1-13' /><path d='M10 11v5M14 11v5' /></>;
+          break;
+        case 'refresh':
+          content = <><path d='M20 11a8 8 0 1 0-.8 4.8' /><path d='M20 4v7h-7' /></>;
+          break;
+        case 'folder':
+          content = <path d='M3 7a2 2 0 0 1 2-2h5l2 2h7a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7Z' />;
+          break;
+        default:
+          content = <circle cx='12' cy='12' r='8' />;
+      }
+      return (
+        <svg className={`icon ${className}`} width={size} height={size} viewBox='0 0 24 24' fill='none' stroke='currentColor' strokeWidth={strokeWidth} strokeLinecap='round' strokeLinejoin='round' aria-hidden='true'>
+          {content}
+        </svg>
+      );
+    }
+
+    function Logo() {
+      return (
+        <svg className='logo' viewBox='0 0 32 32' fill='none' aria-hidden='true'>
+          <defs>
+            <linearGradient id='awLogoGradient' x1='4' y1='2' x2='29' y2='31' gradientUnits='userSpaceOnUse'>
+              <stop stopColor='#ffad88' />
+              <stop offset='0.55' stopColor='#ff7144' />
+              <stop offset='1' stopColor='#f05325' />
+            </linearGradient>
+          </defs>
+          <rect width='32' height='32' rx='9' fill='url(#awLogoGradient)' />
+          <path d='M8 10.2 12 13h8l4-2.8v6c0 4.8-3.35 8.2-8 9.7-4.65-1.5-8-4.9-8-9.7v-6Z' fill='#111216' />
+          <path d='m11.6 15.4 2.8 1.6-2.8 1.7v-3.3ZM20.4 15.4l-2.8 1.6 2.8 1.7v-3.3Z' fill='#ff936c' />
+          <path d='m14.2 21.3 1.8 1.4 1.8-1.4' stroke='#ff936c' strokeWidth='1.2' strokeLinecap='round' strokeLinejoin='round' />
+        </svg>
+      );
+    }
+
+    function MethodBadge({ method, size = '' }) {
+      return <span className={`method ${methodClass(method)} ${size}`}>{method}</span>;
+    }
+
+    function RichText({ text }) {
+      const tick = String.fromCharCode(96);
+      const pieces = String(text).split(tick);
+      return (
+        <>
+          {pieces.map((piece, index) => index % 2 === 1
+            ? <code key={index}>{piece}</code>
+            : <React.Fragment key={index}>{piece}</React.Fragment>)}
+        </>
+      );
+    }
+
+    function TemplateValue({ value }) {
+      const parts = String(value).split(/(\{\{[^}]+\}\})/g);
+      return (
+        <>
+          {parts.map((part, index) => part.startsWith('{{')
+            ? <span className='template-token' key={index}>{part}</span>
+            : <React.Fragment key={index}>{part}</React.Fragment>)}
+        </>
+      );
+    }
+
+    function colorizeJsonLine(line, prefix) {
+      const nodes = [];
+      const backslash = String.fromCharCode(92);
+      let index = 0;
+      let textStart = 0;
+      let sequence = 0;
+      const pushText = (text) => {
+        if (!text) return;
+        nodes.push(<React.Fragment key={`${prefix}-t-${sequence++}`}>{text}</React.Fragment>);
+      };
+      while (index < line.length) {
+        const char = line[index];
+        if (char === '"') {
+          pushText(line.slice(textStart, index));
+          let ending = index + 1;
+          while (ending < line.length) {
+            if (line[ending] === backslash) { ending += 2; continue; }
+            if (line[ending] === '"') break;
+            ending += 1;
+          }
+          const tokenEnd = Math.min(ending + 1, line.length);
+          let lookahead = tokenEnd;
+          while (lookahead < line.length && line[lookahead] === ' ') lookahead += 1;
+          const isKey = line[lookahead] === ':';
+          nodes.push(<span key={`${prefix}-s-${sequence++}`} className={isKey ? 'json-key' : 'json-string'}>{line.slice(index, tokenEnd)}</span>);
+          index = tokenEnd;
+          textStart = index;
+          continue;
+        }
+        if (char === '-' || (char >= '0' && char <= '9')) {
+          pushText(line.slice(textStart, index));
+          const numberChars = '0123456789+-.eE';
+          let ending = index;
+          while (ending < line.length && numberChars.indexOf(line[ending]) !== -1) ending += 1;
+          nodes.push(<span key={`${prefix}-n-${sequence++}`} className='json-number'>{line.slice(index, ending)}</span>);
+          index = ending;
+          textStart = index;
+          continue;
+        }
+        if (char === 't' || char === 'f' || char === 'n') {
+          const word = ['true', 'false', 'null'].find((candidate) => line.slice(index, index + candidate.length) === candidate);
+          const previous = index > 0 ? line[index - 1] : '';
+          if (word && (!previous || !/[A-Za-z0-9_]/.test(previous))) {
+            pushText(line.slice(textStart, index));
+            nodes.push(<span key={`${prefix}-b-${sequence++}`} className='json-boolean'>{word}</span>);
+            index += word.length;
+            textStart = index;
+            continue;
+          }
+        }
+        index += 1;
+      }
+      pushText(line.slice(textStart));
+      return nodes;
+    }
+
+    function JsonBlock({ data }) {
+      const lines = JSON.stringify(data, null, 2).split('\n');
+      return (
+        <div className='code-wrap'>
+          <div className='code-gutter'>
+            {lines.map((line, index) => <div key={index}>{index + 1}</div>)}
+          </div>
+          <div className='code-body'>
+            {lines.map((line, index) => <div className='code-line' key={index}>{colorizeJsonLine(line, `line-${index}`)}</div>)}
+          </div>
+        </div>
+      );
+    }
+
+    function Switch({ checked, onChange, label }) {
+      return (
+        <button type='button' role='switch' aria-checked={checked} aria-label={label} className={`switch ${checked ? 'on' : ''}`} onClick={() => onChange(!checked)} />
+      );
+    }
+
+    function ModalShell({ children, onClose, className = '' }) {
+      return (
+        <div className='overlay' onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}>
+          <div className={`modal ${className}`} role='dialog' aria-modal='true'>{children}</div>
+        </div>
+      );
+    }
+    function SettingsModal({ draft, onChange, onClose, onSave }) {
+      return (
+        <ModalShell onClose={onClose} className='settings-modal'>
+          <div className='modal-head'>
+            <div className='modal-icon'><Icon name='settings' size={14} /></div>
+            <div className='modal-title-wrap'>
+              <h2 className='modal-title'>Global settings</h2>
+              <p className='modal-sub'>Defaults applied to every request in the Atlas Labs workspace.</p>
+            </div>
+            <button className='icon-btn modal-close' onClick={onClose} aria-label='Close settings'><Icon name='x' size={14} /></button>
+          </div>
+          <div className='modal-body'>
+            <section className='settings-section'>
+              <div className='settings-section-title'>Request defaults</div>
+              <div className='setting-row'>
+                <div className='setting-copy'>
+                  <span className='setting-name'>Request timeout</span>
+                  <span className='setting-desc'>Abort a request when it exceeds this duration.</span>
+                </div>
+                <select className='select-input' value={draft.timeout} onChange={(event) => onChange('timeout', event.target.value)} aria-label='Request timeout'>
+                  <option>10 seconds</option>
+                  <option>30 seconds</option>
+                  <option>60 seconds</option>
+                  <option>No timeout</option>
+                </select>
+              </div>
+              <div className='setting-row'>
+                <div className='setting-copy'>
+                  <span className='setting-name'>Follow redirects</span>
+                  <span className='setting-desc'>Automatically follow 3xx responses, up to 5 hops.</span>
+                </div>
+                <Switch checked={draft.followRedirects} onChange={(value) => onChange('followRedirects', value)} label='Follow redirects' />
+              </div>
+              <div className='setting-row'>
+                <div className='setting-copy'>
+                  <span className='setting-name'>Verify TLS certificates</span>
+                  <span className='setting-desc'>Reject untrusted or expired certificates.</span>
+                </div>
+                <Switch checked={draft.verifySSL} onChange={(value) => onChange('verifySSL', value)} label='Verify TLS certificates' />
+              </div>
+              <div className='setting-row'>
+                <div className='setting-copy'>
+                  <span className='setting-name'>Auto-generate idempotency keys</span>
+                  <span className='setting-desc'>Attach a key to every mutating request automatically.</span>
+                </div>
+                <Switch checked={draft.autoIdempotency} onChange={(value) => onChange('autoIdempotency', value)} label='Auto-generate idempotency keys' />
+              </div>
+            </section>
+            <section className='settings-section'>
+              <div className='settings-section-title'>Workspace</div>
+              <div className='setting-row'>
+                <div className='setting-copy'>
+                  <span className='setting-name'>Save request history</span>
+                  <span className='setting-desc'>Keep the last 500 responses available on this device.</span>
+                </div>
+                <Switch checked={draft.saveHistory} onChange={(value) => onChange('saveHistory', value)} label='Save request history' />
+              </div>
+              <div className='setting-row'>
+                <div className='setting-copy'>
+                  <span className='setting-name'>Share anonymous diagnostics</span>
+                  <span className='setting-desc'>Send crash reports and performance samples to apiwolf.</span>
+                </div>
+                <Switch checked={draft.diagnostics} onChange={(value) => onChange('diagnostics', value)} label='Share anonymous diagnostics' />
+              </div>
+            </section>
+          </div>
+          <div className='modal-foot'>
+            <span className='modal-foot-note'>Preferences are kept in memory for this demo.</span>
+            <button className='btn' onClick={onClose}>Cancel</button>
+            <button className='btn primary' onClick={onSave}>Save changes</button>
+          </div>
+        </ModalShell>
+      );
+    }
+
+    function ResponseModal({ response, onClose, notify }) {
+      const [tab, setTab] = useState('body');
+      const isError = response.status >= 400;
+      const headers = [
+        ['content-type', 'application/json; charset=utf-8'],
+        ['x-request-id', 'req_demo_9c2'],
+        ['x-atlas-version', '2026-04-10'],
+        ['x-ratelimit-remaining', '4821'],
+        ['cache-control', 'no-store'],
+        ['server', 'atlas-edge']
+      ];
+      const copyResponse = () => copyToClipboard(JSON.stringify(response.body, null, 2), (error) => notify(error || 'Response copied to clipboard'));
+      return (
+        <ModalShell onClose={onClose} className='response-modal'>
+          <div className='modal-head response-head'>
+            <div className='resp-identity'>
+              <MethodBadge method={response.method} size='lg' />
+              <div className='resp-identity-copy'>
+                <div className='resp-title'>{response.name}</div>
+                <div className='resp-path'>{response.path}</div>
+              </div>
+            </div>
+            <div className='resp-metrics'>
+              <span className={`resp-status ${isError ? 'err' : 'ok'}`}>{statusLabel(response.status)}</span>
+              <span className='resp-metric'>{response.duration} ms</span>
+              <span className='resp-metric'>{byteSize(response.body)}</span>
+            </div>
+            <button className='icon-btn modal-close' onClick={onClose} aria-label='Close response'><Icon name='x' size={14} /></button>
+          </div>
+          <div className='resp-toolbar'>
+            <div className='resp-tabs'>
+              <button className={`resp-tab ${tab === 'body' ? 'active' : ''}`} onClick={() => setTab('body')}>Body</button>
+              <button className={`resp-tab ${tab === 'headers' ? 'active' : ''}`} onClick={() => setTab('headers')}>Headers</button>
+            </div>
+            <div style={{ marginLeft: 'auto', display: 'flex', gap: '3px' }}>
+              <button className='icon-btn' title='Copy response' onClick={copyResponse}><Icon name='copy' size={12} /></button>
+            </div>
+          </div>
+          <div className='resp-body'>
+            {tab === 'body'
+              ? <div className='resp-code'><JsonBlock data={response.body} /></div>
+              : (
+                <div className='resp-headers'>
+                  {headers.map(([key, value]) => (
+                    <div className='resp-header-row' key={key}>
+                      <span className='resp-header-key'>{key}</span>
+                      <span className='resp-header-value'>{value}</span>
+                    </div>
+                  ))}
+                </div>
+              )}
+          </div>
+          <div className='response-foot'>
+            <Icon name='lock' size={11} />
+            <span>Response captured locally · no network request was sent.</span>
+            <span className='demo-tag'>DEMO</span>
+          </div>
+        </ModalShell>
+      );
+    }
+
+    function App() {
+      const [customApis, setCustomApis] = useState([]);
+      const [selectedId, setSelectedId] = useState('create-charge');
+      const [collapsed, setCollapsed] = useState({});
+      const [query, setQuery] = useState('');
+      const [environments, setEnvironments] = useState(() => clone(ENVIRONMENT_SEED));
+      const [activeEnvKey, setActiveEnvKey] = useState('Sandbox');
+      const [envByApi, setEnvByApi] = useState({});
+      const [envMenuOpen, setEnvMenuOpen] = useState(false);
+      const [revealedVars, setRevealedVars] = useState({});
+      const [requestStore, setRequestStore] = useState(makeInitialRequestStore);
+      const [activeTab, setActiveTab] = useState('params');
+      const [sendingId, setSendingId] = useState(null);
+      const [lastRuns, setLastRuns] = useState(makeInitialRuns);
+      const [history, setHistory] = useState(INITIAL_HISTORY);
+      const [historyFilter, setHistoryFilter] = useState('all');
+      const [settings, setSettings] = useState(DEFAULT_SETTINGS);
+      const [draftSettings, setDraftSettings] = useState(DEFAULT_SETTINGS);
+      const [settingsOpen, setSettingsOpen] = useState(false);
+      const [responseData, setResponseData] = useState(null);
+      const [toast, setToast] = useState(null);
+      const [conversations, setConversations] = useState({});
+      const [typingByApi, setTypingByApi] = useState({});
+      const [chatInput, setChatInput] = useState('');
+      const [favorites, setFavorites] = useState(() => new Set(['create-charge']));
+      const [draftCounter, setDraftCounter] = useState(1);
+      const searchRef = useRef(null);
+      const selectedItemRef = useRef(null);
+      const envMenuRef = useRef(null);
+      const chatBodyRef = useRef(null);
+      const toastTimer = useRef(null);
+      const sendingRef = useRef(null);
+
+      const allGroups = useMemo(() => {
+        if (!customApis.length) return BASE_GROUPS;
+        return [...BASE_GROUPS, { id: 'scratch', name: 'Scratchpad', color: '#98a0ad', apis: customApis }];
+      }, [customApis]);
+      const allApis = useMemo(() => flattenApis(allGroups), [allGroups]);
+      const selectedApi = allApis.find((api) => api.id === selectedId) || allApis[0];
+      const selectedGroup = allGroups.find((group) => group.apis.some((api) => api.id === selectedApi.id));
+      const requestConfig = requestStore[selectedApi.id] || makeRequestConfig(selectedApi);
+      const currentEnv = environments[activeEnvKey] || environments.Sandbox;
+      const baseUrl = (currentEnv.vars.find((item) => item.key === 'base_url') || {}).value || `https://${currentEnv.host}`;
+      const currentRun = lastRuns[selectedApi.id] || null;
+      const isSending = sendingId === selectedApi.id;
+      const hasBody = Boolean(requestConfig.body);
+      const requestTabs = [
+        { id: 'params', label: 'Params', count: requestConfig.params.length },
+        { id: 'headers', label: 'Headers', count: requestConfig.headers.length },
+        ...(hasBody ? [{ id: 'body', label: 'Body' }] : []),
+        { id: 'auth', label: 'Auth' }
+      ];
+      const activeRows = activeTab === 'headers' ? requestConfig.headers : requestConfig.params;
+      const isFav = favorites.has(selectedApi.id);
+      const messages = conversations[selectedApi.id] || initialChat(selectedApi, activeEnvKey);
+      const isTyping = Boolean(typingByApi[selectedApi.id]);
+      const showSuggestions = messages.length <= 1 && !isTyping;
+      const normalizedQuery = query.trim().toLowerCase();
+      const visibleGroups = useMemo(() => {
+        if (!normalizedQuery) return allGroups;
+        return allGroups
+          .map((group) => ({
+            ...group,
+            apis: group.apis.filter((api) => `${group.name} ${api.name} ${api.method} ${api.path} ${api.tag}`.toLowerCase().includes(normalizedQuery))
+          }))
+          .filter((group) => group.apis.length > 0);
+      }, [allGroups, normalizedQuery]);
+      const visibleHistory = historyFilter === 'api' ? history.filter((item) => item.apiId === selectedApi.id) : history;
+      const historyGroups = groupHistory(visibleHistory);
+      const selectedApiHistoryCount = history.filter((item) => item.apiId === selectedApi.id).length;
+
+      const notify = (message) => {
+        setToast(message);
+        if (toastTimer.current) clearTimeout(toastTimer.current);
+        toastTimer.current = setTimeout(() => setToast(null), 2800);
+      };
+
+      const copyValue = (value, label) => {
+        copyToClipboard(String(value), (error) => notify(error || label));
+      };
+
+      const selectApi = (api) => {
+        setSelectedId(api.id);
+        setActiveEnvKey(envByApi[api.id] || api.env);
+        setActiveTab('params');
+        setEnvMenuOpen(false);
+        setQuery('');
+      };
+
+      const toggleGroup = (groupId) => setCollapsed((prev) => ({ ...prev, [groupId]: !prev[groupId] }));
+
+      const toggleFavorite = () => {
+        setFavorites((prev) => {
+          const next = new Set(prev);
+          if (next.has(selectedApi.id)) next.delete(selectedApi.id);
+          else next.add(selectedApi.id);
+          return next;
+        });
+      };
+
+      const addApi = () => {
+        const number = draftCounter;
+        const api = {
+          id: `draft-${Date.now()}`,
+          method: 'GET',
+          name: `Untitled request ${number}`,
+          path: '/v1/untitled',
+          env: activeEnvKey,
+          tag: 'Draft',
+          sendStatus: 200,
+          last: null,
+          description: 'A fresh request. Ask pi to shape it, or add parameters and headers below.'
+        };
+        setCustomApis((prev) => [...prev, api]);
+        setRequestStore((prev) => ({ ...prev, [api.id]: makeRequestConfig(api) }));
+        setLastRuns((prev) => ({ ...prev, [api.id]: null }));
+        setSelectedId(api.id);
+        setActiveEnvKey(api.env);
+        setActiveTab('params');
+        setCollapsed((prev) => ({ ...prev, scratch: false }));
+        setQuery('');
+        setDraftCounter(number + 1);
+        notify('New request added to Scratchpad');
+      };
+
+      const openSettings = () => {
+        setDraftSettings(settings);
+        setSettingsOpen(true);
+      };
+
+      const saveSettings = () => {
+        setSettings(draftSettings);
+        setSettingsOpen(false);
+        notify('Global settings saved');
+      };
+
+      const chooseEnv = (key) => {
+        setActiveEnvKey(key);
+        setEnvByApi((prev) => ({ ...prev, [selectedApi.id]: key }));
+        setEnvMenuOpen(false);
+        setConversations((prev) => {
+          const messagesForApi = prev[selectedApi.id];
+          if (!messagesForApi || messagesForApi.length === 1) {
+            return { ...prev, [selectedApi.id]: initialChat(selectedApi, key) };
+          }
+          return prev;
+        });
+        notify(`Environment switched to ${key}`);
+      };
+
+      const toggleReveal = (key) => {
+        const identity = `${activeEnvKey}:${key}`;
+        setRevealedVars((prev) => ({ ...prev, [identity]: !prev[identity] }));
+      };
+
+      const addEnvVar = () => {
+        setEnvironments((prev) => {
+          const env = prev[activeEnvKey];
+          return {
+            ...prev,
+            [activeEnvKey]: {
+              ...env,
+              vars: [...env.vars, { key: `variable_${env.vars.length + 1}`, value: 'value', secret: false }]
+            }
+          };
+        });
+        notify('Environment variable added');
+      };
+
+      const showResponse = (entry, fallbackApi) => {
+        const source = fallbackApi || allApis.find((api) => api.id === entry.apiId) || selectedApi;
+        setResponseData({
+          apiId: entry.apiId || source.id,
+          method: entry.method || source.method,
+          name: entry.name || source.name,
+          path: entry.path || source.path,
+          status: entry.status,
+          duration: entry.duration,
+          body: entry.body || buildResponse(entry.apiId || source.id, entry.status)
+        });
+      };
+
+      const showCurrentResponse = () => {
+        if (!currentRun) return;
+        showResponse({
+          apiId: selectedApi.id,
+          method: selectedApi.method,
+          name: selectedApi.name,
+          path: selectedApi.path,
+          status: currentRun.status,
+          duration: currentRun.duration,
+          body: currentRun.body || buildResponse(selectedApi.id, currentRun.status)
+        });
+      };
+
+      const toggleRow = (kind, id) => {
+        setRequestStore((prev) => {
+          const config = prev[selectedApi.id];
+          if (!config) return prev;
+          return {
+            ...prev,
+            [selectedApi.id]: {
+              ...config,
+              [kind]: config[kind].map((row) => row.id === id ? { ...row, enabled: !row.enabled } : row)
+            }
+          };
+        });
+      };
+
+      const deleteRow = (kind, id) => {
+        setRequestStore((prev) => {
+          const config = prev[selectedApi.id];
+          if (!config) return prev;
+          return {
+            ...prev,
+            [selectedApi.id]: {
+              ...config,
+              [kind]: config[kind].filter((row) => row.id !== id)
+            }
+          };
+        });
+      };
+
+      const addRow = () => {
+        if (activeTab !== 'params' && activeTab !== 'headers') {
+          notify('Use the request editor for this tab');
+          return;
+        }
+        const isHeader = activeTab === 'headers';
+        const row = {
+          id: `row-${Date.now()}`,
+          enabled: true,
+          key: isHeader ? 'X-Custom-Header' : 'new_param',
+          value: isHeader ? 'value' : 'value'
+        };
+        setRequestStore((prev) => {
+          const config = prev[selectedApi.id];
+          if (!config) return prev;
+          return {
+            ...prev,
+            [selectedApi.id]: {
+              ...config,
+              [isHeader ? 'headers' : 'params']: [...(isHeader ? config.headers : config.params), row]
+            }
+          };
+        });
+        notify(isHeader ? 'Header added' : 'Parameter added');
+      };
+
+      const runRequest = (api, envName) => {
+        if (sendingRef.current) return Promise.resolve(null);
+        sendingRef.current = api.id;
+        setSendingId(api.id);
+        return new Promise((resolve) => {
+          const duration = 280 + Math.floor(Math.random() * 190);
+          setTimeout(() => {
+            const status = api.sendStatus || 200;
+            const body = buildResponse(api.id, status);
+            const time = clockNow();
+            setLastRuns((prev) => ({ ...prev, [api.id]: { status, duration, time: 'just now', body } }));
+            setHistory((prev) => [
+              {
+                id: `run-${Date.now()}`,
+                apiId: api.id,
+                method: api.method,
+                name: api.name,
+                path: api.path,
+                status,
+                duration,
+                time,
+                date: 'Today',
+                body
+              },
+              ...prev
+            ]);
+            setSendingId(null);
+            sendingRef.current = null;
+            notify(`${statusLabel(status)} · ${api.name} · ${duration} ms`);
+            resolve({ status, duration, body });
+          }, 760);
+        });
+      };
+
+      const addHeaderFromAI = (apiId) => {
+        const sourceApi = allApis.find((api) => api.id === apiId) || selectedApi;
+        const current = requestStore[apiId] || makeRequestConfig(sourceApi);
+        if (current.headers.some((row) => row.key.toLowerCase() === 'idempotency-key')) return false;
+        setRequestStore((prev) => ({
+          ...prev,
+          [apiId]: {
+            ...current,
+            headers: [...current.headers, {
+              id: `ai-header-${Date.now()}`,
+              enabled: true,
+              key: 'Idempotency-Key',
+              value: '{{request_id}}'
+            }]
+          }
+        }));
+        return true;
+      };
+
+      const appendAssistantReply = (apiId, envName, reply) => {
+        const api = allApis.find((item) => item.id === apiId) || selectedApi;
+        setConversations((prev) => ({
+          ...prev,
+          [apiId]: [
+            ...(prev[apiId] || initialChat(api, envName)),
+            { id: `assistant-${Date.now()}`, role: 'assistant', content: reply }
+          ]
+        }));
+        setTypingByApi((prev) => ({ ...prev, [apiId]: false }));
+      };
+
+      const replyLater = (apiId, envName, reply) => {
+        setTimeout(() => appendAssistantReply(apiId, envName, reply), 850);
+      };
+
+      const sendChat = (rawText) => {
+        const content = String(rawText === undefined ? chatInput : rawText).trim();
+        if (!content || isTyping) return;
+        const api = selectedApi;
+        const envName = activeEnvKey;
+        const apiId = api.id;
+        setConversations((prev) => ({
+          ...prev,
+          [apiId]: [
+            ...(prev[apiId] || initialChat(api, envName)),
+            { id: `user-${Date.now()}`, role: 'user', content }
+          ]
+        }));
+        setChatInput('');
+        setTypingByApi((prev) => ({ ...prev, [apiId]: true }));
+        const lower = content.toLowerCase();
+        if (lower.includes('idempotency') || (lower.includes('header') && (lower.includes('add') || lower.includes('set')))) {
+          const added = addHeaderFromAI(apiId);
+          if (apiId === selectedId) setActiveTab('headers');
+          const reply = added
+            ? 'Added `Idempotency-Key: {{request_id}}` to Headers. It reuses this environment’s request id, so retries stay safe.'
+            : 'That request already has an `Idempotency-Key` header. It is reusing `{{request_id}}` for safe retries.';
+          replyLater(apiId, envName, reply);
+          return;
+        }
+        if (lower.includes('run') || lower.includes('send') || lower.includes('execute')) {
+          runRequest(api, envName).then((result) => {
+            if (!result) {
+              appendAssistantReply(apiId, envName, 'Another request is already in flight. Try again in a moment.');
+              return;
+            }
+            appendAssistantReply(apiId, envName, 'Sent to ' + envName + '. `' + statusLabel(result.status) + '` in ' + result.duration + ' ms — the run is now in History.');
+          });
+          return;
+        }
+        if (lower.includes('explain')) {
+          const reply = '`' + api.method + ' ' + api.path + '` ' + api.description + ' Tokens such as `{{api_key}}` and `{{base_url}}` resolve from ' + envName + ' right before the request is sent.';
+          replyLater(apiId, envName, reply);
+          return;
+        }
+        if (lower.includes('test') || lower.includes('assert')) {
+          replyLater(apiId, envName, 'Start with a happy-path assertion: expect a 2xx status, then check the response contract for this endpoint. I can add that as a test step when assertions ship in this demo.');
+          return;
+        }
+        replyLater(apiId, envName, 'I’ve got context on `' + api.method + ' ' + api.path + '`. I can edit headers and params, explain the contract, or run it against ' + envName + '.');
+      };
+
+      const resetChat = () => {
+        setConversations((prev) => ({ ...prev, [selectedApi.id]: initialChat(selectedApi, activeEnvKey) }));
+        setTypingByApi((prev) => ({ ...prev, [selectedApi.id]: false }));
+        notify('Conversation reset');
+      };
+
+      useEffect(() => {
+        const api = allApis.find((item) => item.id === selectedId);
+        if (!api) return;
+        setActiveEnvKey(envByApi[api.id] || api.env);
+        setActiveTab('params');
+        setEnvMenuOpen(false);
+      }, [selectedId]);
+
+      useEffect(() => {
+        if (selectedItemRef.current) selectedItemRef.current.scrollIntoView({ block: 'nearest' });
+      }, [selectedId]);
+
+      useEffect(() => {
+        if (activeTab === 'body' && !hasBody) setActiveTab('params');
+      }, [activeTab, hasBody]);
+
+      useEffect(() => {
+        const node = chatBodyRef.current;
+        if (node) node.scrollTop = node.scrollHeight;
+      }, [conversations, selectedId, isTyping, activeEnvKey]);
+
+      useEffect(() => {
+        if (!envMenuOpen) return undefined;
+        const handleOutside = (event) => {
+          if (envMenuRef.current && !envMenuRef.current.contains(event.target)) setEnvMenuOpen(false);
+        };
+        document.addEventListener('mousedown', handleOutside);
+        return () => document.removeEventListener('mousedown', handleOutside);
+      }, [envMenuOpen]);
+
+      useEffect(() => {
+        const handleKeyDown = (event) => {
+          const modifier = event.metaKey || event.ctrlKey;
+          if (modifier && event.key.toLowerCase() === 'k') {
+            event.preventDefault();
+            searchRef.current?.focus();
+            return;
+          }
+          if (modifier && event.key === ',') {
+            event.preventDefault();
+            setDraftSettings(settings);
+            setSettingsOpen(true);
+            return;
+          }
+          if (modifier && event.key === 'Enter') {
+            const tag = document.activeElement ? document.activeElement.tagName : '';
+            if (tag !== 'TEXTAREA' && !settingsOpen && !responseData) {
+              event.preventDefault();
+              runRequest(selectedApi, activeEnvKey);
+            }
+            return;
+          }
+          if (event.key === 'Escape') {
+            setSettingsOpen(false);
+            setResponseData(null);
+            setEnvMenuOpen(false);
+          }
+        };
+        window.addEventListener('keydown', handleKeyDown);
+        return () => window.removeEventListener('keydown', handleKeyDown);
+      }, [settingsOpen, responseData, selectedApi, activeEnvKey, settings]);
+
+      useEffect(() => () => {
+        if (toastTimer.current) clearTimeout(toastTimer.current);
+      }, []);
+      return (
+        <div className='app'>
+          <aside className='sidebar'>
+            <div className='brand'>
+              <Logo />
+              <div className='brand-lockup'>
+                <span className='brand-name'>apiwolf</span>
+                <span className='brand-beta'>BETA</span>
+              </div>
+              <button className='icon-btn' title='Global settings' aria-label='Global settings' onClick={openSettings}>
+                <Icon name='settings' size={14} />
+              </button>
+            </div>
+
+            <div className='workspace'>
+              <div className='workspace-avatar'>A</div>
+              <div className='workspace-copy'>
+                <span>Atlas Labs</span>
+                <small>Engineering workspace</small>
+              </div>
+              <span className='workspace-plan'>PRO</span>
+            </div>
+
+            <div className='search-wrap'>
+              <Icon name='search' size={12} className='search-icon' />
+              <input
+                ref={searchRef}
+                className='search-input'
+                value={query}
+                onChange={(event) => setQuery(event.target.value)}
+                placeholder='Search requests'
+                aria-label='Search requests'
+              />
+              <kbd className='search-kbd'>⌘K</kbd>
+            </div>
+
+            <div className='collection-bar'>
+              <span className='eyebrow'>Collections</span>
+              <button className='icon-btn' title='New request' aria-label='New request' onClick={addApi}>
+                <Icon name='plus' size={12} />
+              </button>
+            </div>
+
+            <div className='collections'>
+              {visibleGroups.length === 0 && (
+                <div className='empty-search'>
+                  <strong>No matching requests</strong>
+                  Try a method, path, or collection name.
+                </div>
+              )}
+              {visibleGroups.map((group) => {
+                const isCollapsed = Boolean(collapsed[group.id]) && !normalizedQuery;
+                return (
+                  <div className={`group ${isCollapsed ? 'collapsed' : ''}`} key={group.id}>
+                    <button className='group-head' onClick={() => toggleGroup(group.id)} aria-expanded={!isCollapsed}>
+                      <Icon name='chevronDown' size={11} className='group-chevron' />
+                      <span className='group-dot' style={{ background: group.color }} />
+                      <span className='group-name'>{group.name}</span>
+                      <span className='group-count'>{group.apis.length}</span>
+                    </button>
+                    {!isCollapsed && (
+                      <div className='api-list'>
+                        {group.apis.map((api) => (
+                          <button
+                            key={api.id}
+                            ref={selectedApi.id === api.id ? selectedItemRef : null}
+                            className={`api-item ${selectedApi.id === api.id ? 'active' : ''}`}
+                            onClick={() => selectApi(api)}
+                            title={`${api.method} ${api.path}`}
+                          >
+                            <MethodBadge method={api.method} />
+                            <span className='api-name'>{api.name}</span>
+                            {api.tag === 'Draft' && <span className='api-draft-dot' />}
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+
+            <div className='sidebar-footer'>
+              <button className='settings-row' onClick={openSettings}>
+                <Icon name='settings' size={13} />
+                <span>Global settings</span>
+                <kbd>⌘,</kbd>
+              </button>
+              <div className='identity'>
+                <div className='avatar'>WL</div>
+                <div className='identity-copy'>
+                  <span className='identity-name'>Will Lin</span>
+                  <span className='identity-sub'>Pro workspace</span>
+                </div>
+                <span className='sync-pill'><i />Synced</span>
+              </div>
+            </div>
+          </aside>
+          <main className='center'>
+            <div className='center-scroll'>
+              <div className='crumbs-row'>
+                <div className='crumbs'>
+                  <Icon name='folder' size={11} className='crumb-icon' />
+                  <span>{selectedGroup ? selectedGroup.name : 'Requests'}</span>
+                  <span className='crumb-sep'>/</span>
+                  <span className='crumb-current'>{selectedApi.name}</span>
+                </div>
+                <span className='save-state'><Icon name='check' size={10} strokeWidth={2} />Autosaved</span>
+              </div>
+
+              <div className='api-heading'>
+                <div className='api-heading-main'>
+                  <div className='api-title-row'>
+                    <MethodBadge method={selectedApi.method} size='lg' />
+                    <h1 className='api-title'>{selectedApi.name}</h1>
+                    {selectedApi.tag === 'Draft' && <span className='draft-chip'>Draft</span>}
+                  </div>
+                  <p className='api-description'>{selectedApi.description}</p>
+                </div>
+                <div className='head-actions'>
+                  <button
+                    className={`icon-btn star-btn ${isFav ? 'active' : ''}`}
+                    title={isFav ? 'Remove from favorites' : 'Add to favorites'}
+                    aria-label={isFav ? 'Remove from favorites' : 'Add to favorites'}
+                    onClick={toggleFavorite}
+                  >
+                    <Icon name='star' size={13} strokeWidth={isFav ? 2 : 1.7} />
+                  </button>
+                  <button className='icon-btn' title='Copy request ID' aria-label='Copy request ID' onClick={() => copyValue(selectedApi.id, 'Request ID copied')}>
+                    <Icon name='copy' size={12} />
+                  </button>
+                </div>
+              </div>
+
+              <div className='meta-row'>
+                <span className='pill env-pill'>
+                  <span className='env-dot' style={{ background: currentEnv.tone }} />
+                  {activeEnvKey}
+                </span>
+                <span className='pill tag-pill'>{selectedApi.tag}</span>
+                <span className='meta-divider' />
+                {currentRun ? (
+                  <>
+                    <span className={`run-status ${currentRun.status >= 400 ? 'error' : ''}`}>
+                      <span className='run-dot' />
+                      {statusLabel(currentRun.status)}
+                    </span>
+                    <span className='run-info mono'>{currentRun.duration} ms</span>
+                    <span className='run-info'>· {currentRun.time}</span>
+                    <button className='run-view' onClick={showCurrentResponse}>View response</button>
+                  </>
+                ) : (
+                  <span className='run-info'>Not run yet</span>
+                )}
+              </div>
+
+              <div className='url-card'>
+                <div className='url-main'>
+                  <span className='url-token'>{'{{base_url}}'}</span>
+                  <span className='url-path'>{selectedApi.path}</span>
+                </div>
+                <div className='url-actions'>
+                  <button className='icon-btn url-copy' title='Copy resolved URL' aria-label='Copy resolved URL' onClick={() => copyValue(baseUrl + selectedApi.path, 'Resolved URL copied')}>
+                    <Icon name='copy' size={12} />
+                  </button>
+                  <button className='send-btn' onClick={() => runRequest(selectedApi, activeEnvKey)} disabled={Boolean(sendingId)}>
+                    {isSending ? <span className='spinner' /> : <Icon name='play' size={11} />}
+                    <span>{isSending ? 'Sending' : 'Send'}</span>
+                    <kbd>⌘↵</kbd>
+                  </button>
+                </div>
+              </div>
+
+              <div className='request-section-head'>
+                <span className='request-section-title'>Current request</span>
+                <span className='request-section-meta'>{requestConfig.params.length} params · {requestConfig.headers.length} headers</span>
+              </div>
+
+              <div className='request-card'>
+                <div className='request-head'>
+                  <div className='request-tabs'>
+                    {requestTabs.map((tab) => (
+                      <button key={tab.id} className={`request-tab ${activeTab === tab.id ? 'active' : ''}`} onClick={() => setActiveTab(tab.id)}>
+                        {tab.label}
+                        {tab.count !== undefined && <span className='tab-count'>{tab.count}</span>}
+                      </button>
+                    ))}
+                  </div>
+                  <div className='request-head-actions'>
+                    {(activeTab === 'params' || activeTab === 'headers') && (
+                      <button className='ghost-btn' onClick={addRow}><Icon name='plus' size={10} />Add property</button>
+                    )}
+                    {activeTab === 'body' && (
+                      <button className='ghost-btn' onClick={() => copyValue(JSON.stringify(requestConfig.body, null, 2), 'Request body copied')}><Icon name='copy' size={10} />Copy body</button>
+                    )}
+                    {activeTab === 'auth' && (
+                      <span className='tab-note'><Icon name='lock' size={9} />Inherited</span>
+                    )}
+                  </div>
+                </div>
+
+                {(activeTab === 'params' || activeTab === 'headers') && (
+                  <div className='props-table'>
+                    <div className='props-header'>
+                      <span />
+                      <span>Key</span>
+                      <span>Value</span>
+                      <span />
+                    </div>
+                    {activeRows.length === 0 && (
+                      <div className='props-empty'>No {activeTab === 'headers' ? 'headers' : 'parameters'} yet.</div>
+                    )}
+                    {activeRows.map((row) => (
+                      <div className={`prop-row ${row.enabled ? '' : 'disabled'}`} key={row.id}>
+                        <button
+                          className={`prop-check ${row.enabled ? 'checked' : ''}`}
+                          onClick={() => toggleRow(activeTab, row.id)}
+                          aria-pressed={row.enabled}
+                          aria-label={`${row.enabled ? 'Disable' : 'Enable'} ${row.key}`}
+                        >
+                          {row.enabled && <Icon name='check' size={9} strokeWidth={2.4} />}
+                        </button>
+                        <span className='prop-key'>{row.key}</span>
+                        <span className='prop-value'><TemplateValue value={row.value} /></span>
+                        <button className='icon-btn prop-delete' onClick={() => deleteRow(activeTab, row.id)} aria-label={`Delete ${row.key}`}>
+                          <Icon name='trash' size={11} />
+                        </button>
+                      </div>
+                    ))}
+                    <button className='add-row-btn' onClick={addRow}>
+                      <Icon name='plus' size={10} />
+                      Add {activeTab === 'headers' ? 'header' : 'parameter'}
+                    </button>
+                  </div>
+                )}
+
+                {activeTab === 'body' && hasBody && (
+                  <div className='code-pane'>
+                    <div className='code-meta'>
+                      <span className='json-badge'>JSON</span>
+                      <span>application/json</span>
+                      <span className='code-lines'>UTF-8</span>
+                    </div>
+                    <JsonBlock data={requestConfig.body} />
+                  </div>
+                )}
+
+                {activeTab === 'auth' && (
+                  <div className='auth-pane'>
+                    <div className='auth-grid'>
+                      <div>
+                        <label className='field-label'>Auth type</label>
+                        <div className='select-fake'>Bearer token<Icon name='chevronDown' size={10} /></div>
+                      </div>
+                      <div>
+                        <label className='field-label'>Token</label>
+                        <div className='token-fake'>
+                          <Icon name='lock' size={10} />
+                          <span className='token-dots'>••••••••••••</span>
+                          <span className='token-edit'>{'{{api_key}}'}</span>
+                        </div>
+                      </div>
+                    </div>
+                    <div className='auth-note'>
+                      <Icon name='lock' size={9} />
+                      Inherited from <b>{activeEnvKey}</b> · updates automatically when the environment changes.
+                    </div>
+                  </div>
+                )}
+              </div>
+            </div>
+
+            <section className='chat'>
+              <div className='chat-head'>
+                <div className='pi-avatar'>π</div>
+                <div className='pi-meta'>
+                  <div className='pi-name'>pi agent <span className='pi-chip'>AGENT</span></div>
+                  <div className='pi-sub'><span className='online-dot' />ready · {activeEnvKey} environment</div>
+                </div>
+                <div className='chat-head-right'>
+                  <span className='chat-context'>
+                    <MethodBadge method={selectedApi.method} />
+                    <span className='context-path'>{selectedApi.path}</span>
+                  </span>
+                  <button className='icon-btn chat-reset' title='New conversation' aria-label='New conversation' onClick={resetChat}>
+                    <Icon name='refresh' size={12} />
+                  </button>
+                </div>
+              </div>
+
+              <div className='chat-body' ref={chatBodyRef}>
+                {messages.map((message) => (
+                  <div className={`msg ${message.role}`} key={message.id}>
+                    {message.role === 'assistant' && <div className='pi-avatar small'>π</div>}
+                    <div className='msg-content'><RichText text={message.content} /></div>
+                  </div>
+                ))}
+                {showSuggestions && (
+                  <div className='suggestions'>
+                    {['Add an idempotency key', 'Explain this request', `Run in ${activeEnvKey.toLowerCase()}`].map((suggestion) => (
+                      <button className='suggestion' key={suggestion} onClick={() => sendChat(suggestion)}>
+                        <Icon name='sparkles' size={9} />
+                        {suggestion}
+                      </button>
+                    ))}
+                  </div>
+                )}
+                {isTyping && (
+                  <div className='typing-row'>
+                    <div className='pi-avatar small'>π</div>
+                    <div className='typing-dots'><i /><i /><i /></div>
+                  </div>
+                )}
+              </div>
+
+              <div className='composer'>
+                <div className='composer-box'>
+                  <textarea
+                    value={chatInput}
+                    onChange={(event) => setChatInput(event.target.value)}
+                    onKeyDown={(event) => {
+                      if (event.key === 'Enter' && !event.shiftKey) {
+                        event.preventDefault();
+                        sendChat(chatInput);
+                      }
+                    }}
+                    placeholder={isTyping ? 'pi is thinking…' : `Ask pi to tune ${selectedApi.name}…`}
+                    aria-label='Message pi agent'
+                    rows={1}
+                  />
+                  <div className='composer-bottom'>
+                    <span className='composer-hint'><Icon name='sparkles' size={9} className='spark' /> pi can edit this request</span>
+                    <span className='composer-spacer' />
+                    <span className='composer-hint'>↵ to send</span>
+                    <button
+                      className={`chat-send ${chatInput.trim() && !isTyping ? 'ready' : ''}`}
+                      disabled={!chatInput.trim() || isTyping}
+                      onClick={() => sendChat(chatInput)}
+                      aria-label='Send message'
+                    >
+                      <Icon name='arrowUp' size={13} strokeWidth={2} />
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </section>
+          </main>
+          <aside className='rail'>
+            <div className='rail-top'>
+              <div className='rail-heading'>
+                <span className='rail-eyebrow'><span className='env-badge'>ENV</span>Environment</span>
+                <span className='rail-tiny'>{currentEnv.vars.length} variables</span>
+              </div>
+
+              <div className='env-card'>
+                <div className='env-select-wrap' ref={envMenuRef}>
+                  <button className={`env-select ${envMenuOpen ? 'open' : ''}`} onClick={() => setEnvMenuOpen((prev) => !prev)} aria-expanded={envMenuOpen}>
+                    <span className='env-orb' style={{ borderColor: currentEnv.tone + '2e' }}>
+                      <i style={{ background: currentEnv.tone }} />
+                    </span>
+                    <span className='env-select-main'>
+                      <span className='env-name'>{activeEnvKey}<span className='env-live'>ACTIVE</span></span>
+                      <span className='env-host'>{currentEnv.host}</span>
+                    </span>
+                    <Icon name='chevronDown' size={12} />
+                  </button>
+                  {envMenuOpen && (
+                    <div className='env-pop'>
+                      {Object.keys(environments).map((key) => {
+                        const env = environments[key];
+                        return (
+                          <button key={key} className={`env-option ${activeEnvKey === key ? 'active' : ''}`} onClick={() => chooseEnv(key)}>
+                            <span className='opt-dot' style={{ background: env.tone }} />
+                            <span className='opt-copy'>
+                              <span className='opt-name'>{env.name}</span>
+                              <span className='opt-host'>{env.host}</span>
+                            </span>
+                            {activeEnvKey === key && <Icon name='check' size={10} className='opt-check' />}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+
+                <div className='env-inherit'><span className='pin-dot' />Scoped to <b>{selectedApi.name}</b></div>
+
+                <div className='vars-head'>
+                  <span className='vars-title'>Variables <span className='vars-count'>{currentEnv.vars.length}</span></span>
+                  <button className='icon-btn vars-add' title='Add variable' aria-label='Add environment variable' onClick={addEnvVar}>
+                    <Icon name='plus' size={11} />
+                  </button>
+                </div>
+
+                <div className='var-list'>
+                  {currentEnv.vars.map((variable) => {
+                    const identity = `${activeEnvKey}:${variable.key}`;
+                    const isRevealed = Boolean(revealedVars[identity]);
+                    const shownValue = variable.secret && !isRevealed ? maskSecret(variable.value) : variable.value;
+                    return (
+                      <div className='var-row' key={variable.key}>
+                        <span className='var-key'>{variable.key}</span>
+                        <span className={`var-value ${variable.secret && !isRevealed ? 'secret' : ''}`} title={variable.secret && !isRevealed ? 'Hidden secret' : variable.value}>{shownValue}</span>
+                        <div className={`var-actions ${variable.secret ? 'always' : ''}`}>
+                          {variable.secret && (
+                            <button className='var-action' title={isRevealed ? 'Hide value' : 'Reveal value'} aria-label={isRevealed ? 'Hide value' : 'Reveal value'} onClick={() => toggleReveal(variable.key)}>
+                              <Icon name={isRevealed ? 'eyeOff' : 'eye'} size={10} />
+                            </button>
+                          )}
+                          <button className='var-action' title='Copy value' aria-label={`Copy ${variable.key}`} onClick={() => copyValue(variable.value, variable.key + ' copied')}>
+                            <Icon name='copy' size={10} />
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+                <div className='env-foot'><Icon name='lock' size={10} />Encrypted at rest · synced 2m ago</div>
+              </div>
+            </div>
+
+            <section className='history'>
+              <div className='history-head'>
+                <div className='history-title'>History <span className='history-count'>{history.length}</span></div>
+                <span className='rail-tiny'>All runs</span>
+              </div>
+              <div className='history-filters'>
+                <button className={`hf-btn ${historyFilter === 'all' ? 'active' : ''}`} onClick={() => setHistoryFilter('all')}>
+                  All <span>{history.length}</span>
+                </button>
+                <button className={`hf-btn ${historyFilter === 'api' ? 'active' : ''}`} onClick={() => setHistoryFilter('api')}>
+                  This API <span>{selectedApiHistoryCount}</span>
+                </button>
+              </div>
+              <div className='history-list'>
+                {historyGroups.length === 0 ? (
+                  <div className='history-empty'>
+                    <Icon name='clock' size={18} />
+                    <strong>No runs yet</strong>
+                    Send this request to start a trace.
+                  </div>
+                ) : historyGroups.map((group) => (
+                  <div key={group.date}>
+                    <div className='history-day'>{group.date}</div>
+                    {group.items.map((item) => (
+                      <button className='history-item' key={item.id} onClick={() => showResponse(item)}>
+                        <div className='hi-top'>
+                          <MethodBadge method={item.method} size='xs' />
+                          <span className='hi-name'>{item.name}</span>
+                          <span className={`hi-status ${item.status < 400 ? 'ok' : 'err'}`}>{item.status}</span>
+                        </div>
+                        <div className='hi-bottom'>
+                          <span className='hi-path'>{item.path}</span>
+                          <span className='hi-meta'>{item.duration} ms · {item.time}</span>
+                        </div>
+                      </button>
+                    ))}
+                  </div>
+                ))}
+              </div>
+            </section>
+          </aside>
+
+          {settingsOpen && (
+            <SettingsModal
+              draft={draftSettings}
+              onChange={(key, value) => setDraftSettings((prev) => ({ ...prev, [key]: value }))}
+              onClose={() => setSettingsOpen(false)}
+              onSave={saveSettings}
+            />
+          )}
+          {responseData && (
+            <ResponseModal response={responseData} onClose={() => setResponseData(null)} notify={notify} />
+          )}
+          {toast && (
+            <div className='toast' role='status' aria-live='polite'>
+              <span className='toast-icon'><Icon name='check' size={11} strokeWidth={2.2} /></span>
+              <span>{toast}</span>
+            </div>
+          )}
+        </div>
+      );
+    }
+
+    ReactDOM.createRoot(document.getElementById('root')).render(<App />);
+  </script>
+</body>
+</html>
