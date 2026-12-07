@@ -1,4 +1,4 @@
-import { render, screen, within } from "@testing-library/react";
+import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import App from "../src/App";
@@ -101,5 +101,85 @@ describe("apiwolf desktop UI", () => {
     await user.click(screen.getByRole("button", { name: /Explain this request/i }));
     expect(await screen.findByText(/Explain: POST \/v1\/charges/)).toBeInTheDocument();
     expect(bridge.askPi).toHaveBeenCalledWith(expect.objectContaining({ message: "Explain this request" }));
+  });
+
+  it("applies and persists the language and theme settings", async () => {
+    const user = userEvent.setup();
+    let prefersDark = false;
+    const themeListeners = new Set<(event: MediaQueryListEvent) => void>();
+    const mediaQuery = {
+      get matches() { return prefersDark; },
+      media: "(prefers-color-scheme: dark)",
+      onchange: null,
+      addEventListener: vi.fn((_type: string, listener: (event: MediaQueryListEvent) => void) => {
+        themeListeners.add(listener);
+      }),
+      removeEventListener: vi.fn((_type: string, listener: (event: MediaQueryListEvent) => void) => {
+        themeListeners.delete(listener);
+      }),
+      addListener: vi.fn(),
+      removeListener: vi.fn(),
+      dispatchEvent: vi.fn(() => true),
+    };
+    vi.spyOn(window, "matchMedia").mockReturnValue(mediaQuery as unknown as MediaQueryList);
+
+    const view = render(<App />);
+    expect(document.documentElement.dataset.theme).toBe("light");
+    await user.click(screen.getByTestId("open-settings"));
+
+    const settings = screen.getByRole("dialog");
+    const languageGroup = within(settings).getByRole("group", { name: "Language" });
+    const themeGroup = within(settings).getByRole("group", { name: "Theme" });
+    expect(within(languageGroup).getAllByRole("button")).toHaveLength(3);
+    expect(within(themeGroup).getAllByRole("button")).toHaveLength(3);
+
+    await user.click(within(settings).getByRole("button", { name: "Chinese" }));
+    await user.click(within(settings).getByRole("button", { name: "Dark" }));
+    await user.click(within(settings).getByRole("button", { name: "Save changes" }));
+
+    expect(document.documentElement.lang).toBe("zh-CN");
+    expect(document.documentElement.dataset.theme).toBe("dark");
+    expect(screen.getByText("全局设置")).toBeInTheDocument();
+    expect(JSON.parse(localStorage.getItem("apiwolf.settings") || "{}")).toMatchObject({
+      language: "zh",
+      theme: "dark",
+    });
+
+    view.unmount();
+    render(<App />);
+    expect(screen.getByText("全局设置")).toBeInTheDocument();
+    expect(document.documentElement.dataset.theme).toBe("dark");
+
+    await user.click(screen.getByTestId("open-settings"));
+    const reopened = screen.getByRole("dialog");
+    const themeSelector = within(reopened).getByRole("group", { name: "主题" });
+    await user.click(within(themeSelector).getByRole("button", { name: "跟随系统" }));
+    await user.click(within(reopened).getByRole("button", { name: "保存更改" }));
+    expect(document.documentElement.dataset.theme).toBe("light");
+
+    await act(async () => {
+      prefersDark = true;
+      themeListeners.forEach((listener) => listener({ matches: true } as MediaQueryListEvent));
+    });
+    expect(document.documentElement.dataset.theme).toBe("dark");
+    vi.restoreAllMocks();
+  });
+
+  it("follows live system language changes when language is set to system", async () => {
+    let systemLanguage = "en-US";
+    Object.defineProperty(navigator, "language", { configurable: true, get: () => systemLanguage });
+    render(<App />);
+
+    expect(screen.getByText("Collections")).toBeInTheDocument();
+    expect(document.documentElement.lang).toBe("en");
+
+    await act(async () => {
+      systemLanguage = "zh-CN";
+      window.dispatchEvent(new Event("languagechange"));
+    });
+
+    expect(screen.getByText("集合")).toBeInTheDocument();
+    expect(document.documentElement.lang).toBe("zh-CN");
+    Reflect.deleteProperty(navigator, "language");
   });
 });

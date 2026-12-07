@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from "react";
 import type { AppSettings, ResponseData, SettingsKey } from "../types";
+import type { Translator, UiLocale } from "../lib/i18n";
 import { byteSize, copyToClipboard, statusLabel } from "../lib/utils";
 import { Icon, JsonBlock, MethodBadge, Switch } from "./Icon";
 
@@ -16,78 +17,144 @@ interface SettingsModalProps {
   onChange: (key: SettingsKey, value: AppSettings[SettingsKey]) => void;
   onClose: () => void;
   onSave: () => void;
+  t: Translator;
 }
 
-export function SettingsModal({ draft, onChange, onClose, onSave }: SettingsModalProps) {
+interface SegmentOption<T extends string> {
+  value: T;
+  label: string;
+}
+
+function SegmentedControl<T extends string>({ value, options, onChange, label }: {
+  value: T;
+  options: Array<SegmentOption<T>>;
+  onChange: (value: T) => void;
+  label: string;
+}) {
+  return (
+    <div className="segmented-control" role="group" aria-label={label}>
+      {options.map((option) => (
+        <button
+          key={option.value}
+          type="button"
+          className={`segment ${value === option.value ? "active" : ""}`}
+          aria-pressed={value === option.value}
+          onClick={() => onChange(option.value)}
+        >
+          {option.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+export function SettingsModal({ draft, onChange, onClose, onSave, t }: SettingsModalProps) {
+  const languageOptions: Array<SegmentOption<AppSettings["language"]>> = [
+    { value: "zh", label: t("settings.languageChinese") },
+    { value: "en", label: t("settings.languageEnglish") },
+    { value: "system", label: t("settings.languageSystem") },
+  ];
+  const themeOptions: Array<SegmentOption<AppSettings["theme"]>> = [
+    { value: "light", label: t("settings.themeLight") },
+    { value: "dark", label: t("settings.themeDark") },
+    { value: "system", label: t("settings.themeSystem") },
+  ];
   return (
     <ModalShell onClose={onClose} className="settings-modal">
       <div className="modal-head">
         <div className="modal-icon"><Icon name="settings" size={14} /></div>
         <div className="modal-title-wrap">
-          <h2 className="modal-title">Global settings</h2>
-          <p className="modal-sub">Defaults applied to every request in the Atlas Labs workspace.</p>
+          <h2 className="modal-title">{t("settings.title")}</h2>
+          <p className="modal-sub">{t("settings.subtitle")}</p>
         </div>
-        <button className="icon-btn modal-close" onClick={onClose} aria-label="Close settings"><Icon name="x" size={14} /></button>
+        <button className="icon-btn modal-close" onClick={onClose} aria-label={t("settings.close")}><Icon name="x" size={14} /></button>
       </div>
       <div className="modal-body">
         <section className="settings-section">
-          <div className="settings-section-title">Request defaults</div>
+          <div className="settings-section-title">{t("settings.sectionAppearance")}</div>
           <div className="setting-row">
             <div className="setting-copy">
-              <span className="setting-name">Request timeout</span>
-              <span className="setting-desc">Abort a request when it exceeds this duration.</span>
+              <span className="setting-name">{t("settings.language")}</span>
+              <span className="setting-desc">{t("settings.languageDesc")}</span>
             </div>
-            <select className="select-input" value={draft.timeout} onChange={(event) => onChange("timeout", event.target.value)} aria-label="Request timeout">
-              <option>10 seconds</option>
-              <option>30 seconds</option>
-              <option>60 seconds</option>
-              <option>No timeout</option>
+            <SegmentedControl
+              value={draft.language}
+              options={languageOptions}
+              onChange={(value) => onChange("language", value)}
+              label={t("settings.language")}
+            />
+          </div>
+          <div className="setting-row">
+            <div className="setting-copy">
+              <span className="setting-name">{t("settings.theme")}</span>
+              <span className="setting-desc">{t("settings.themeDesc")}</span>
+            </div>
+            <SegmentedControl
+              value={draft.theme}
+              options={themeOptions}
+              onChange={(value) => onChange("theme", value)}
+              label={t("settings.theme")}
+            />
+          </div>
+        </section>
+        <section className="settings-section">
+          <div className="settings-section-title">{t("settings.sectionRequest")}</div>
+          <div className="setting-row">
+            <div className="setting-copy">
+              <span className="setting-name">{t("settings.requestTimeout")}</span>
+              <span className="setting-desc">{t("settings.requestTimeoutDesc")}</span>
+            </div>
+            <select className="select-input" value={draft.timeout} onChange={(event) => onChange("timeout", event.target.value)} aria-label={t("settings.requestTimeout")}>
+              <option value="10 seconds">{t("settings.timeout10")}</option>
+              <option value="30 seconds">{t("settings.timeout30")}</option>
+              <option value="60 seconds">{t("settings.timeout60")}</option>
+              <option value="No timeout">{t("settings.timeoutNone")}</option>
             </select>
           </div>
           <div className="setting-row">
             <div className="setting-copy">
-              <span className="setting-name">Follow redirects</span>
-              <span className="setting-desc">Automatically follow 3xx responses, up to 5 hops.</span>
+              <span className="setting-name">{t("settings.followRedirects")}</span>
+              <span className="setting-desc">{t("settings.followRedirectsDesc")}</span>
             </div>
-            <Switch checked={draft.followRedirects} onChange={(value) => onChange("followRedirects", value)} label="Follow redirects" />
+            <Switch checked={draft.followRedirects} onChange={(value) => onChange("followRedirects", value)} label={t("settings.followRedirects")} />
           </div>
           <div className="setting-row">
             <div className="setting-copy">
-              <span className="setting-name">Verify TLS certificates</span>
-              <span className="setting-desc">Reject untrusted or expired certificates.</span>
+              <span className="setting-name">{t("settings.verifyTls")}</span>
+              <span className="setting-desc">{t("settings.verifyTlsDesc")}</span>
             </div>
-            <Switch checked={draft.verifySSL} onChange={(value) => onChange("verifySSL", value)} label="Verify TLS certificates" />
+            <Switch checked={draft.verifySSL} onChange={(value) => onChange("verifySSL", value)} label={t("settings.verifyTls")} />
           </div>
           <div className="setting-row">
             <div className="setting-copy">
-              <span className="setting-name">Auto-generate idempotency keys</span>
-              <span className="setting-desc">Attach a key to every mutating request automatically.</span>
+              <span className="setting-name">{t("settings.autoIdempotency")}</span>
+              <span className="setting-desc">{t("settings.autoIdempotencyDesc")}</span>
             </div>
-            <Switch checked={draft.autoIdempotency} onChange={(value) => onChange("autoIdempotency", value)} label="Auto-generate idempotency keys" />
+            <Switch checked={draft.autoIdempotency} onChange={(value) => onChange("autoIdempotency", value)} label={t("settings.autoIdempotency")} />
           </div>
         </section>
         <section className="settings-section">
-          <div className="settings-section-title">Workspace</div>
+          <div className="settings-section-title">{t("settings.sectionWorkspace")}</div>
           <div className="setting-row">
             <div className="setting-copy">
-              <span className="setting-name">Save request history</span>
-              <span className="setting-desc">Keep the last 500 responses available on this device.</span>
+              <span className="setting-name">{t("settings.saveHistory")}</span>
+              <span className="setting-desc">{t("settings.saveHistoryDesc")}</span>
             </div>
-            <Switch checked={draft.saveHistory} onChange={(value) => onChange("saveHistory", value)} label="Save request history" />
+            <Switch checked={draft.saveHistory} onChange={(value) => onChange("saveHistory", value)} label={t("settings.saveHistory")} />
           </div>
           <div className="setting-row">
             <div className="setting-copy">
-              <span className="setting-name">Share anonymous diagnostics</span>
-              <span className="setting-desc">Send crash reports and performance samples to apiwolf.</span>
+              <span className="setting-name">{t("settings.diagnostics")}</span>
+              <span className="setting-desc">{t("settings.diagnosticsDesc")}</span>
             </div>
-            <Switch checked={draft.diagnostics} onChange={(value) => onChange("diagnostics", value)} label="Share anonymous diagnostics" />
+            <Switch checked={draft.diagnostics} onChange={(value) => onChange("diagnostics", value)} label={t("settings.diagnostics")} />
           </div>
         </section>
       </div>
       <div className="modal-foot">
-        <span className="modal-foot-note">Preferences are stored locally by the Electron app.</span>
-        <button className="btn" onClick={onClose}>Cancel</button>
-        <button className="btn primary" onClick={onSave}>Save changes</button>
+        <span className="modal-foot-note">{t("settings.footer")}</span>
+        <button className="btn" onClick={onClose}>{t("settings.cancel")}</button>
+        <button className="btn primary" onClick={onSave}>{t("settings.save")}</button>
       </div>
     </ModalShell>
   );
@@ -97,9 +164,11 @@ interface ResponseModalProps {
   response: ResponseData;
   onClose: () => void;
   notify: (message: string) => void;
+  t: Translator;
+  locale: UiLocale;
 }
 
-export function ResponseModal({ response, onClose, notify }: ResponseModalProps) {
+export function ResponseModal({ response, onClose, notify, t, locale }: ResponseModalProps) {
   const [tab, setTab] = useState<"body" | "headers">("body");
   const isError = response.status >= 400;
   const headers = [
@@ -110,7 +179,7 @@ export function ResponseModal({ response, onClose, notify }: ResponseModalProps)
     ["cache-control", "no-store"],
     ["server", "atlas-edge"],
   ];
-  const copyResponse = () => copyToClipboard(JSON.stringify(response.body, null, 2), (error) => notify(error || "Response copied to clipboard"));
+  const copyResponse = () => copyToClipboard(JSON.stringify(response.body, null, 2), (error) => notify(error || t("response.copied")));
   return (
     <ModalShell onClose={onClose} className="response-modal">
       <div className="modal-head response-head">
@@ -122,19 +191,19 @@ export function ResponseModal({ response, onClose, notify }: ResponseModalProps)
           </div>
         </div>
         <div className="resp-metrics">
-          <span className={`resp-status ${isError ? "err" : "ok"}`}>{statusLabel(response.status)}</span>
+          <span className={`resp-status ${isError ? "err" : "ok"}`}>{statusLabel(response.status, locale)}</span>
           <span className="resp-metric">{response.duration} ms</span>
           <span className="resp-metric">{byteSize(response.body)}</span>
         </div>
-        <button className="icon-btn modal-close" onClick={onClose} aria-label="Close response"><Icon name="x" size={14} /></button>
+        <button className="icon-btn modal-close" onClick={onClose} aria-label={t("response.close")}><Icon name="x" size={14} /></button>
       </div>
       <div className="resp-toolbar">
         <div className="resp-tabs">
-          <button className={`resp-tab ${tab === "body" ? "active" : ""}`} onClick={() => setTab("body")}>Body</button>
-          <button className={`resp-tab ${tab === "headers" ? "active" : ""}`} onClick={() => setTab("headers")}>Headers</button>
+          <button className={`resp-tab ${tab === "body" ? "active" : ""}`} onClick={() => setTab("body")}>{t("response.body")}</button>
+          <button className={`resp-tab ${tab === "headers" ? "active" : ""}`} onClick={() => setTab("headers")}>{t("response.headers")}</button>
         </div>
         <div style={{ marginLeft: "auto", display: "flex", gap: "3px" }}>
-          <button className="icon-btn" title="Copy response" onClick={copyResponse}><Icon name="copy" size={12} /></button>
+          <button className="icon-btn" title={t("response.copy")} onClick={copyResponse}><Icon name="copy" size={12} /></button>
         </div>
       </div>
       <div className="resp-body">
@@ -153,8 +222,8 @@ export function ResponseModal({ response, onClose, notify }: ResponseModalProps)
       </div>
       <div className="response-foot">
         <Icon name="lock" size={11} />
-        <span>Response captured in Electron · request simulated by the local runner.</span>
-        <span className="demo-tag">DEMO</span>
+        <span>{t("response.footer")}</span>
+        <span className="demo-tag">{t("response.demo")}</span>
       </div>
     </ModalShell>
   );

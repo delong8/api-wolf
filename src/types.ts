@@ -3,6 +3,8 @@ import type { AgentAskRequest, AgentAskResponse, AgentStatus } from "../shared/a
 export type HttpMethod = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
 export type RequestTab = "params" | "headers" | "body" | "auth";
 export type HistoryFilter = "all" | "api";
+export type LanguageSetting = "zh" | "en" | "system";
+export type ThemeSetting = "light" | "dark" | "system";
 
 export interface EnvVariable {
   key: string;
@@ -83,6 +85,8 @@ export interface ResponseData {
 }
 
 export interface AppSettings {
+  language: LanguageSetting;
+  theme: ThemeSetting;
   timeout: string;
   followRedirects: boolean;
   verifySSL: boolean;

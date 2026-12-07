@@ -9,6 +9,10 @@ html[data-platform="darwin"] body::before {
   pointer-events: auto;
 }
 
+html[data-platform="darwin"][data-theme="light"] body::before {
+  background: #f3f0ea;
+}
+
 html[data-platform="darwin"] .app {
   height: calc(100dvh - 28px);
   margin-top: 28px;

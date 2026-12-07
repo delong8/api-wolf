@@ -15,26 +15,30 @@ if (!globalThis.localStorage) {
     setItem: (key: string, value: string) => { values.set(key, String(value)); },
   };
   Object.defineProperty(globalThis, "localStorage", { configurable: true, value: storage });
-  Object.defineProperty(window, "localStorage", { configurable: true, value: storage });
+  if (typeof window !== "undefined") {
+    Object.defineProperty(window, "localStorage", { configurable: true, value: storage });
+  }
 }
 
-if (!window.matchMedia) {
-  window.matchMedia = vi.fn().mockImplementation((query: string) => ({
+if (typeof window !== "undefined" && !window.matchMedia) {
+  window.matchMedia = (query: string): MediaQueryList => ({
     matches: false,
     media: query,
     onchange: null,
-    addListener: vi.fn(),
-    removeListener: vi.fn(),
-    addEventListener: vi.fn(),
-    removeEventListener: vi.fn(),
-    dispatchEvent: vi.fn(),
-  }));
+    addListener: () => undefined,
+    removeListener: () => undefined,
+    addEventListener: () => undefined,
+    removeEventListener: () => undefined,
+    dispatchEvent: () => true,
+  }) as MediaQueryList;
 }
 
-Object.defineProperty(HTMLElement.prototype, "scrollIntoView", {
-  configurable: true,
-  value: vi.fn(),
-});
+if (typeof HTMLElement !== "undefined") {
+  Object.defineProperty(HTMLElement.prototype, "scrollIntoView", {
+    configurable: true,
+    value: vi.fn(),
+  });
+}
 
 if (!globalThis.ResizeObserver) {
   globalThis.ResizeObserver = class ResizeObserver {

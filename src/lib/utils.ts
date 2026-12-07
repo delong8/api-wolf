@@ -1,4 +1,5 @@
 import { COMMON_HEADERS, REQUEST_TEMPLATES, RESPONSE_BODIES, STATUS_TEXT } from "../data";
+import { createTranslator, type UiLocale } from "./i18n";
 import type {
   Api,
   ApiGroup,
@@ -20,8 +21,15 @@ export function methodClass(method: string | undefined): string {
   return String(method || "get").toLowerCase();
 }
 
-export function statusLabel(status: number): string {
-  return `${status} ${STATUS_TEXT[status] || ""}`.trim();
+const STATUS_TEXT_ZH: Record<number, string> = {
+  200: "成功", 201: "已创建", 202: "已接受", 204: "无内容",
+  400: "错误请求", 401: "未授权", 402: "需要支付",
+  403: "禁止访问", 404: "未找到", 422: "无法处理", 500: "服务器错误",
+};
+
+export function statusLabel(status: number, locale: UiLocale = "en"): string {
+  const text = locale === "zh" ? STATUS_TEXT_ZH[status] || STATUS_TEXT[status] : STATUS_TEXT[status];
+  return `${status} ${text || ""}`.trim();
 }
 
 export function makeRequestConfig(api: Pick<Api, "id">): RequestConfig {
@@ -72,11 +80,12 @@ export function maskSecret(value: string): string {
   return `••••••••••${String(value || "").slice(-4)}`;
 }
 
-export function initialChat(api: Api, envName: string): ChatMessage[] {
+export function initialChat(api: Api, envName: string, locale: UiLocale = "en"): ChatMessage[] {
+  const t = createTranslator(locale);
   return [{
     id: `welcome-${api.id}`,
     role: "assistant",
-    content: `I'm looking at \`${api.method} ${api.path}\`. I can adjust the request, explain the contract, or run it against ${envName}.`,
+    content: t("chat.welcome", { method: api.method, path: api.path, env: envName }),
   }];
 }
 
@@ -98,8 +107,8 @@ export function byteSize(value: unknown): string {
   return size < 1024 ? `${size} B` : `${(size / 1024).toFixed(1)} KB`;
 }
 
-export function clockNow(): string {
-  return new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+export function clockNow(locale: UiLocale = "en"): string {
+  return new Date().toLocaleTimeString(locale === "zh" ? "zh-CN" : "en-US", { hour: "2-digit", minute: "2-digit" });
 }
 
 export function copyToClipboard(value: string, done: (error?: string) => void): void {

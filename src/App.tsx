@@ -5,6 +5,14 @@ import { SettingsModal, ResponseModal } from "./components/Modals";
 import { Icon, JsonBlock, Logo, MethodBadge, RichText, TemplateValue } from "./components/Icon";
 import { getBridge } from "./lib/bridge";
 import {
+  createTranslator,
+  formatHistoryDate,
+  formatRunTime,
+  localizedGroupName,
+  resolveLocale,
+} from "./lib/i18n";
+import { applyTheme } from "./lib/theme";
+import {
   buildResponse,
   byteSize,
   clockNow,
@@ -77,8 +85,11 @@ export default function App() {
   const [favorites, setFavorites] = useState<Set<string>>(() => new Set(["create-charge"]));
   const [draftCounter, setDraftCounter] = useState(1);
   const [agentStatus, setAgentStatus] = useState<AgentStatus>({ available: false, version: null, path: null, mode: "local" });
-  const [agentNote, setAgentNote] = useState("offline fallback ready");
+  const [agentNote, setAgentNote] = useState("");
   const [appInfo, setAppInfo] = useState<AppInfo | null>(null);
+  const [preferredLanguage, setPreferredLanguage] = useState(() => (
+    typeof navigator !== "undefined" ? navigator.language : "en"
+  ));
   const searchRef = useRef<HTMLInputElement>(null);
   const selectedItemRef = useRef<HTMLButtonElement>(null);
   const envMenuRef = useRef<HTMLDivElement>(null);
@@ -91,6 +102,8 @@ export default function App() {
     return [...BASE_GROUPS, { id: "scratch", name: "Scratchpad", color: "#98a0ad", apis: customApis }];
   }, [customApis]);
   const allApis = useMemo(() => flattenApis(allGroups), [allGroups]);
+  const locale = resolveLocale(settings.language, preferredLanguage);
+  const t = useMemo(() => createTranslator(locale), [locale]);
   const selectedApi = allApis.find((api) => api.id === selectedId) ?? allApis[0] as Api;
   const selectedGroup = allGroups.find((group) => group.apis.some((api) => api.id === selectedApi.id));
   const requestConfig = requestStore[selectedApi.id] || makeRequestConfig(selectedApi);
@@ -100,14 +113,14 @@ export default function App() {
   const isSending = sendingId === selectedApi.id;
   const hasBody = Boolean(requestConfig.body);
   const requestTabs: Array<{ id: RequestTab; label: string; count?: number }> = [
-    { id: "params", label: "Params", count: requestConfig.params.length },
-    { id: "headers", label: "Headers", count: requestConfig.headers.length },
-    ...(hasBody ? [{ id: "body" as const, label: "Body" }] : []),
-    { id: "auth", label: "Auth" },
+    { id: "params", label: t("app.tabParams"), count: requestConfig.params.length },
+    { id: "headers", label: t("app.tabHeaders"), count: requestConfig.headers.length },
+    ...(hasBody ? [{ id: "body" as const, label: t("app.tabBody") }] : []),
+    { id: "auth", label: t("app.tabAuth") },
   ];
   const activeRows = activeTab === "headers" ? requestConfig.headers : requestConfig.params;
   const isFav = favorites.has(selectedApi.id);
-  const messages = conversations[selectedApi.id] || initialChat(selectedApi, activeEnvKey);
+  const messages = conversations[selectedApi.id] || initialChat(selectedApi, activeEnvKey, locale);
   const isTyping = Boolean(typingByApi[selectedApi.id]);
   const showSuggestions = messages.length <= 1 && !isTyping;
   const normalizedQuery = query.trim().toLowerCase();
@@ -116,14 +129,18 @@ export default function App() {
     return allGroups
       .map((group) => ({
         ...group,
-        apis: group.apis.filter((api) => `${group.name} ${api.name} ${api.method} ${api.path} ${api.tag}`.toLowerCase().includes(normalizedQuery)),
+        apis: group.apis.filter((api) => `${localizedGroupName(group.id, group.name, t)} ${group.name} ${api.name} ${api.method} ${api.path} ${api.tag}`.toLowerCase().includes(normalizedQuery)),
       }))
       .filter((group) => group.apis.length > 0);
-  }, [allGroups, normalizedQuery]);
+  }, [allGroups, normalizedQuery, t]);
   const visibleHistory = historyFilter === "api" ? history.filter((item) => item.apiId === selectedApi.id) : history;
   const historyGroups = groupHistory(visibleHistory);
   const selectedApiHistoryCount = history.filter((item) => item.apiId === selectedApi.id).length;
-  const suggestions = ["Add an idempotency key", "Explain this request", `Run in ${activeEnvKey.toLowerCase()}`];
+  const suggestions = [
+    t("chat.suggestionIdempotency"),
+    t("chat.suggestionExplain"),
+    t("chat.suggestionRun", { env: activeEnvKey }),
+  ];
 
   const notify = (message: string) => {
     setToast(message);
@@ -139,14 +156,26 @@ export default function App() {
     }
   }, [settings]);
 
+  useEffect(() => applyTheme(settings.theme), [settings.theme]);
+
+  useEffect(() => {
+    document.documentElement.lang = locale === "zh" ? "zh-CN" : "en";
+  }, [locale]);
+
+  useEffect(() => {
+    const handleLanguageChange = () => setPreferredLanguage(navigator.language);
+    window.addEventListener("languagechange", handleLanguageChange);
+    return () => window.removeEventListener("languagechange", handleLanguageChange);
+  }, []);
+
   useEffect(() => {
     let active = true;
     void getBridge().getAgentStatus().then((status) => {
       if (!active) return;
       setAgentStatus(status);
-      setAgentNote(status.mode === "cli" ? "pi cli connected" : "local fallback ready");
+      setAgentNote("");
     }).catch(() => {
-      if (active) setAgentNote("local fallback ready");
+      if (active) setAgentNote("");
     });
     void getBridge().getAppInfo().then((info) => { if (active) setAppInfo(info); }).catch(() => undefined);
     return () => { active = false; };
@@ -180,13 +209,13 @@ export default function App() {
     const api: Api = {
       id: `draft-${Date.now()}`,
       method: "GET",
-      name: `Untitled request ${number}`,
+      name: t("app.newRequestName", { number }),
       path: "/v1/untitled",
       env: activeEnvKey,
       tag: "Draft",
       sendStatus: 200,
       last: null,
-      description: "A fresh request. Ask pi to shape it, or add parameters and headers below.",
+      description: t("app.newRequestDescription"),
     };
     setCustomApis((prev) => [...prev, api]);
     setRequestStore((prev) => ({ ...prev, [api.id]: makeRequestConfig(api) }));
@@ -197,7 +226,7 @@ export default function App() {
     setCollapsed((prev) => ({ ...prev, scratch: false }));
     setQuery("");
     setDraftCounter(number + 1);
-    notify("New request added to Scratchpad");
+    notify(t("app.newRequestAdded"));
   };
 
   const openSettings = () => {
@@ -208,7 +237,8 @@ export default function App() {
   const saveSettings = () => {
     setSettings(draftSettings);
     setSettingsOpen(false);
-    notify("Global settings saved");
+    const nextT = createTranslator(resolveLocale(draftSettings.language, preferredLanguage));
+    notify(nextT("app.settingsSaved"));
   };
 
   const chooseEnv = (key: string) => {
@@ -218,11 +248,11 @@ export default function App() {
     setConversations((prev) => {
       const messagesForApi = prev[selectedApi.id];
       if (!messagesForApi || messagesForApi.length === 1) {
-        return { ...prev, [selectedApi.id]: initialChat(selectedApi, key) };
+        return { ...prev, [selectedApi.id]: initialChat(selectedApi, key, locale) };
       }
       return prev;
     });
-    notify(`Environment switched to ${key}`);
+    notify(t("app.envSwitched", { env: key }));
   };
 
   const toggleReveal = (key: string) => {
@@ -241,7 +271,7 @@ export default function App() {
         },
       };
     });
-    notify("Environment variable added");
+    notify(t("app.envVarAdded"));
   };
 
   const showResponse = (entry: HistoryEntry, fallbackApi?: Api) => {
@@ -300,7 +330,7 @@ export default function App() {
 
   const addRow = () => {
     if (activeTab !== "params" && activeTab !== "headers") {
-      notify("Use the request editor for this tab");
+      notify(t("app.useEditor"));
       return;
     }
     const isHeader = activeTab === "headers";
@@ -321,7 +351,7 @@ export default function App() {
         },
       };
     });
-    notify(isHeader ? "Header added" : "Parameter added");
+    notify(isHeader ? t("app.headerAdded") : t("app.parameterAdded"));
   };
 
   const runRequest = async (api: Api, envName: string): Promise<RequestRunResult | null> => {
@@ -339,7 +369,7 @@ export default function App() {
         settings,
       });
       const body = result.body;
-      const time = clockNow();
+      const time = clockNow(locale);
       setLastRuns((prev) => ({ ...prev, [api.id]: { status: result.status, duration: result.duration, time: "just now", body } }));
       if (settings.saveHistory) {
         setHistory((prev) => [
@@ -358,10 +388,10 @@ export default function App() {
           ...prev,
         ]);
       }
-      notify(`${statusLabel(result.status)} · ${api.name} · ${result.duration} ms`);
+      notify(`${statusLabel(result.status, locale)} · ${api.name} · ${result.duration} ms`);
       return result;
     } catch (error) {
-      notify(`Request failed · ${error instanceof Error ? error.message : "unknown error"}`);
+      notify(t("app.requestFailed", { error: error instanceof Error ? error.message : t("app.unknownError") }));
       return null;
     } finally {
       setSendingId(null);
@@ -393,7 +423,7 @@ export default function App() {
     setConversations((prev) => ({
       ...prev,
       [apiId]: [
-        ...(prev[apiId] || initialChat(api, envName)),
+        ...(prev[apiId] || initialChat(api, envName, locale)),
         { id: messageId("assistant"), role: "assistant", content: reply },
       ],
     }));
@@ -423,15 +453,15 @@ export default function App() {
       ]);
       if (response.source === "local") {
         setAgentStatus((prev) => ({ ...prev, mode: "local" }));
-        setAgentNote(response.detail || "local fallback ready");
+        setAgentNote(response.detail || "");
       } else {
         setAgentStatus((prev) => ({ ...prev, mode: "cli", available: true }));
-        setAgentNote("pi cli connected");
+        setAgentNote("");
       }
       appendAssistantReply(api.id, envName, response.reply);
     } catch {
       appendAssistantReply(api.id, envName, buildFallbackReply({ message: content, api: contextApi, env: envName }));
-      setAgentNote("local fallback ready");
+      setAgentNote("");
     }
   };
 
@@ -442,41 +472,51 @@ export default function App() {
     const envName = activeEnvKey;
     const apiId = api.id;
     const lower = content.toLowerCase();
+    const wantsIdempotency = lower.includes("idempotency")
+      || lower.includes("幂等")
+      || ((lower.includes("header") || lower.includes("headers") || lower.includes("请求头") || lower.includes("头部"))
+        && (lower.includes("add") || lower.includes("set") || lower.includes("添加") || lower.includes("设置")));
+    const wantsRun = lower.includes("run") || lower.includes("send") || lower.includes("execute")
+      || lower.includes("运行") || lower.includes("发送") || lower.includes("执行");
     setConversations((prev) => ({
       ...prev,
       [apiId]: [
-        ...(prev[apiId] || initialChat(api, envName)),
+        ...(prev[apiId] || initialChat(api, envName, locale)),
         { id: messageId("user"), role: "user", content },
       ],
     }));
     setChatInput("");
     setTypingByApi((prev) => ({ ...prev, [apiId]: true }));
 
-    if (lower.includes("idempotency") || (lower.includes("header") && (lower.includes("add") || lower.includes("set")))) {
+    if (wantsIdempotency) {
       const added = addHeaderFromAI(apiId);
       if (apiId === selectedId) setActiveTab("headers");
       const reply = added
-        ? "Added `Idempotency-Key: {{request_id}}` to Headers. It reuses this environment’s request id, so retries stay safe."
-        : "That request already has an `Idempotency-Key` header. It is reusing `{{request_id}}` for safe retries.";
+        ? t("chat.replyAddedHeader")
+        : t("chat.replyHeaderExists");
       replyLater(apiId, envName, reply);
       return;
     }
-    if (lower.includes("run") || lower.includes("send") || lower.includes("execute")) {
+    if (wantsRun) {
       const result = await runRequest(api, envName);
       if (!result) {
-        appendAssistantReply(apiId, envName, "Another request is already in flight. Try again in a moment.");
+        appendAssistantReply(apiId, envName, t("chat.replyInFlight"));
         return;
       }
-      appendAssistantReply(apiId, envName, `Sent to ${envName}. \`${statusLabel(result.status)}\` in ${result.duration} ms — the run is now in History.`);
+      appendAssistantReply(apiId, envName, t("chat.replySent", {
+        env: envName,
+        status: statusLabel(result.status, locale),
+        duration: result.duration,
+      }));
       return;
     }
     await askAgent(api, envName, content);
   };
 
   const resetChat = () => {
-    setConversations((prev) => ({ ...prev, [selectedApi.id]: initialChat(selectedApi, activeEnvKey) }));
+    setConversations((prev) => ({ ...prev, [selectedApi.id]: initialChat(selectedApi, activeEnvKey, locale) }));
     setTypingByApi((prev) => ({ ...prev, [selectedApi.id]: false }));
-    notify("Conversation reset");
+    notify(t("app.conversationReset"));
   };
 
   useEffect(() => {
@@ -554,7 +594,7 @@ export default function App() {
             <span className="brand-name">apiwolf</span>
             <span className="brand-beta">BETA</span>
           </div>
-          <button className="icon-btn" title="Global settings" aria-label="Global settings" onClick={openSettings}>
+          <button className="icon-btn" title={t("app.globalSettings")} aria-label={t("app.globalSettings")} onClick={openSettings}>
             <Icon name="settings" size={14} />
           </button>
         </div>
@@ -563,7 +603,7 @@ export default function App() {
           <div className="workspace-avatar">A</div>
           <div className="workspace-copy">
             <span>Atlas Labs</span>
-            <small>Engineering workspace</small>
+            <small>{t("app.workspaceSubtitle")}</small>
           </div>
           <span className="workspace-plan">PRO</span>
         </div>
@@ -575,15 +615,15 @@ export default function App() {
             className="search-input"
             value={query}
             onChange={(event) => setQuery(event.target.value)}
-            placeholder="Search requests"
-            aria-label="Search requests"
+            placeholder={t("app.searchPlaceholder")}
+            aria-label={t("app.searchAria")}
           />
           <kbd className="search-kbd">⌘K</kbd>
         </div>
 
         <div className="collection-bar">
-          <span className="eyebrow">Collections</span>
-          <button className="icon-btn" title="New request" aria-label="New request" onClick={addApi}>
+          <span className="eyebrow">{t("app.collections")}</span>
+          <button className="icon-btn" title={t("app.newRequest")} aria-label={t("app.newRequest")} onClick={addApi}>
             <Icon name="plus" size={12} />
           </button>
         </div>
@@ -591,18 +631,19 @@ export default function App() {
         <div className="collections" data-testid="collections">
           {visibleGroups.length === 0 && (
             <div className="empty-search">
-              <strong>No matching requests</strong>
-              Try a method, path, or collection name.
+              <strong>{t("app.noMatching")}</strong>
+              {t("app.noMatchingHint")}
             </div>
           )}
           {visibleGroups.map((group) => {
             const isCollapsed = Boolean(collapsed[group.id]) && !normalizedQuery;
+            const groupName = localizedGroupName(group.id, group.name, t);
             return (
               <div className={`group ${isCollapsed ? "collapsed" : ""}`} key={group.id}>
                 <button className="group-head" onClick={() => toggleGroup(group.id)} aria-expanded={!isCollapsed}>
                   <Icon name="chevronDown" size={11} className="group-chevron" />
                   <span className="group-dot" style={{ background: group.color }} />
-                  <span className="group-name">{group.name}</span>
+                  <span className="group-name">{groupName}</span>
                   <span className="group-count">{group.apis.length}</span>
                 </button>
                 {!isCollapsed && (
@@ -628,20 +669,20 @@ export default function App() {
         </div>
 
         <div className="sidebar-footer">
-          <button className="settings-row" onClick={openSettings}>
+          <button className="settings-row" data-testid="open-settings" onClick={openSettings}>
             <Icon name="settings" size={13} />
-            <span>Global settings</span>
+            <span>{t("app.globalSettings")}</span>
             <kbd>⌘,</kbd>
           </button>
           <div className="identity">
             <div className="avatar">WL</div>
             <div className="identity-copy">
               <span className="identity-name">Will Lin</span>
-              <span className="identity-sub">Pro workspace</span>
+              <span className="identity-sub">{t("app.proWorkspace")}</span>
             </div>
-            <span className="sync-pill"><i />Synced</span>
+            <span className="sync-pill"><i />{t("app.synced")}</span>
           </div>
-          <div className="build-label" title="Release version">v{appInfo?.versionLabel ?? "dev"}</div>
+          <div className="build-label" title={t("app.releaseVersion")}>v{appInfo?.versionLabel ?? "dev"}</div>
         </div>
       </aside>
 
@@ -650,11 +691,11 @@ export default function App() {
           <div className="crumbs-row">
             <div className="crumbs">
               <Icon name="folder" size={11} className="crumb-icon" />
-              <span>{selectedGroup ? selectedGroup.name : "Requests"}</span>
+              <span>{selectedGroup ? localizedGroupName(selectedGroup.id, selectedGroup.name, t) : t("app.requests")}</span>
               <span className="crumb-sep">/</span>
               <span className="crumb-current">{selectedApi.name}</span>
             </div>
-            <span className="save-state"><Icon name="check" size={10} strokeWidth={2} />Autosaved</span>
+            <span className="save-state"><Icon name="check" size={10} strokeWidth={2} />{t("app.autosaved")}</span>
           </div>
 
           <div className="api-heading">
@@ -662,20 +703,20 @@ export default function App() {
               <div className="api-title-row">
                 <MethodBadge method={selectedApi.method} size="lg" />
                 <h1 className="api-title">{selectedApi.name}</h1>
-                {selectedApi.tag === "Draft" && <span className="draft-chip">Draft</span>}
+                {selectedApi.tag === "Draft" && <span className="draft-chip">{t("app.draft")}</span>}
               </div>
               <p className="api-description">{selectedApi.description}</p>
             </div>
             <div className="head-actions">
               <button
                 className={`icon-btn star-btn ${isFav ? "active" : ""}`}
-                title={isFav ? "Remove from favorites" : "Add to favorites"}
-                aria-label={isFav ? "Remove from favorites" : "Add to favorites"}
+                title={isFav ? t("app.favoriteRemove") : t("app.favoriteAdd")}
+                aria-label={isFav ? t("app.favoriteRemove") : t("app.favoriteAdd")}
                 onClick={toggleFavorite}
               >
                 <Icon name="star" size={13} strokeWidth={isFav ? 2 : 1.7} />
               </button>
-              <button className="icon-btn" title="Copy request ID" aria-label="Copy request ID" onClick={() => copyValue(selectedApi.id, "Request ID copied")}>
+              <button className="icon-btn" title={t("app.copyRequestId")} aria-label={t("app.copyRequestId")} onClick={() => copyValue(selectedApi.id, t("app.requestIdCopied"))}>
                 <Icon name="copy" size={12} />
               </button>
             </div>
@@ -692,14 +733,14 @@ export default function App() {
               <>
                 <span className={`run-status ${currentRun.status >= 400 ? "error" : ""}`}>
                   <span className="run-dot" />
-                  {statusLabel(currentRun.status)}
+                  {statusLabel(currentRun.status, locale)}
                 </span>
                 <span className="run-info mono">{currentRun.duration} ms</span>
-                <span className="run-info">· {currentRun.time}</span>
-                <button className="run-view" onClick={showCurrentResponse}>View response</button>
+                <span className="run-info">· {formatRunTime(currentRun.time, t)}</span>
+                <button className="run-view" onClick={showCurrentResponse}>{t("app.viewResponse")}</button>
               </>
             ) : (
-              <span className="run-info">Not run yet</span>
+              <span className="run-info">{t("app.notRun")}</span>
             )}
           </div>
 
@@ -709,20 +750,20 @@ export default function App() {
               <span className="url-path">{selectedApi.path}</span>
             </div>
             <div className="url-actions">
-              <button className="icon-btn url-copy" title="Copy resolved URL" aria-label="Copy resolved URL" onClick={() => copyValue(baseUrl + selectedApi.path, "Resolved URL copied")}>
+              <button className="icon-btn url-copy" title={t("app.copyResolvedUrl")} aria-label={t("app.copyResolvedUrl")} onClick={() => copyValue(baseUrl + selectedApi.path, t("app.resolvedUrlCopied"))}>
                 <Icon name="copy" size={12} />
               </button>
               <button className="send-btn" data-testid="send-request" onClick={() => void runRequest(selectedApi, activeEnvKey)} disabled={Boolean(sendingId)}>
                 {isSending ? <span className="spinner" /> : <Icon name="play" size={11} />}
-                <span>{isSending ? "Sending" : "Send"}</span>
+                <span>{isSending ? t("app.sending") : t("app.send")}</span>
                 <kbd>⌘↵</kbd>
               </button>
             </div>
           </div>
 
           <div className="request-section-head">
-            <span className="request-section-title">Current request</span>
-            <span className="request-section-meta">{requestConfig.params.length} params · {requestConfig.headers.length} headers</span>
+            <span className="request-section-title">{t("app.currentRequest")}</span>
+            <span className="request-section-meta">{t("app.requestMeta", { params: requestConfig.params.length, headers: requestConfig.headers.length })}</span>
           </div>
 
           <div className="request-card">
@@ -737,13 +778,13 @@ export default function App() {
               </div>
               <div className="request-head-actions">
                 {(activeTab === "params" || activeTab === "headers") && (
-                  <button className="ghost-btn" onClick={addRow}><Icon name="plus" size={10} />Add property</button>
+                  <button className="ghost-btn" onClick={addRow}><Icon name="plus" size={10} />{t("app.addProperty")}</button>
                 )}
                 {activeTab === "body" && (
-                  <button className="ghost-btn" onClick={() => copyValue(JSON.stringify(requestConfig.body, null, 2), "Request body copied")}><Icon name="copy" size={10} />Copy body</button>
+                  <button className="ghost-btn" onClick={() => copyValue(JSON.stringify(requestConfig.body, null, 2), t("app.bodyCopied"))}><Icon name="copy" size={10} />{t("app.copyBody")}</button>
                 )}
                 {activeTab === "auth" && (
-                  <span className="tab-note"><Icon name="lock" size={9} />Inherited</span>
+                  <span className="tab-note"><Icon name="lock" size={9} />{t("app.inherited")}</span>
                 )}
               </div>
             </div>
@@ -752,12 +793,12 @@ export default function App() {
               <div className="props-table">
                 <div className="props-header">
                   <span />
-                  <span>Key</span>
-                  <span>Value</span>
+                  <span>{t("app.key")}</span>
+                  <span>{t("app.value")}</span>
                   <span />
                 </div>
                 {activeRows.length === 0 && (
-                  <div className="props-empty">No {activeTab === "headers" ? "headers" : "parameters"} yet.</div>
+                  <div className="props-empty">{activeTab === "headers" ? t("app.noHeaders") : t("app.noParams")}</div>
                 )}
                 {activeRows.map((row) => (
                   <div className={`prop-row ${row.enabled ? "" : "disabled"}`} key={row.id}>
@@ -765,20 +806,20 @@ export default function App() {
                       className={`prop-check ${row.enabled ? "checked" : ""}`}
                       onClick={() => toggleRow(activeTab as "params" | "headers", row.id)}
                       aria-pressed={row.enabled}
-                      aria-label={`${row.enabled ? "Disable" : "Enable"} ${row.key}`}
+                      aria-label={`${row.enabled ? t("app.disable") : t("app.enable")} ${row.key}`}
                     >
                       {row.enabled && <Icon name="check" size={9} strokeWidth={2.4} />}
                     </button>
                     <span className="prop-key">{row.key}</span>
                     <span className="prop-value"><TemplateValue value={row.value} /></span>
-                    <button className="icon-btn prop-delete" onClick={() => deleteRow(activeTab as "params" | "headers", row.id)} aria-label={`Delete ${row.key}`}>
+                    <button className="icon-btn prop-delete" onClick={() => deleteRow(activeTab as "params" | "headers", row.id)} aria-label={`${t("app.delete")} ${row.key}`}>
                       <Icon name="trash" size={11} />
                     </button>
                   </div>
                 ))}
                 <button className="add-row-btn" onClick={addRow}>
                   <Icon name="plus" size={10} />
-                  Add {activeTab === "headers" ? "header" : "parameter"}
+                  {activeTab === "headers" ? t("app.addHeader") : t("app.addParameter")}
                 </button>
               </div>
             )}
@@ -798,11 +839,11 @@ export default function App() {
               <div className="auth-pane">
                 <div className="auth-grid">
                   <div>
-                    <label className="field-label">Auth type</label>
-                    <div className="select-fake">Bearer token<Icon name="chevronDown" size={10} /></div>
+                    <label className="field-label">{t("app.authType")}</label>
+                    <div className="select-fake">{t("app.bearerToken")}<Icon name="chevronDown" size={10} /></div>
                   </div>
                   <div>
-                    <label className="field-label">Token</label>
+                    <label className="field-label">{t("app.token")}</label>
                     <div className="token-fake">
                       <Icon name="lock" size={10} />
                       <span className="token-dots">••••••••••••</span>
@@ -812,7 +853,7 @@ export default function App() {
                 </div>
                 <div className="auth-note">
                   <Icon name="lock" size={9} />
-                  Inherited from <b>{activeEnvKey}</b> · updates automatically when the environment changes.
+                  {t("app.authNote", { env: activeEnvKey })}
                 </div>
               </div>
             )}
@@ -823,10 +864,10 @@ export default function App() {
           <div className="chat-head">
             <div className="pi-avatar">π</div>
             <div className="pi-meta">
-              <div className="pi-name">pi agent <span className="pi-chip">AGENT</span></div>
-              <div className="pi-sub" title={agentNote}>
+              <div className="pi-name">{t("chat.agentName")} <span className="pi-chip">{t("chat.agentChip")}</span></div>
+              <div className="pi-sub" title={agentNote || (agentStatus.mode === "cli" ? t("chat.cliConnected") : t("chat.localFallbackReady"))}>
                 <span className={`online-dot ${agentStatus.mode === "local" ? "local" : ""}`} />
-                {agentStatus.mode === "cli" ? `pi cli ready` : "local fallback"} · {activeEnvKey} environment
+                {agentStatus.mode === "cli" ? t("chat.cliReady") : t("chat.localFallback")} · {t("chat.environment", { env: activeEnvKey })}
               </div>
             </div>
             <div className="chat-head-right">
@@ -834,7 +875,7 @@ export default function App() {
                 <MethodBadge method={selectedApi.method} />
                 <span className="context-path">{selectedApi.path}</span>
               </span>
-              <button className="icon-btn chat-reset" title="New conversation" aria-label="New conversation" onClick={resetChat}>
+              <button className="icon-btn chat-reset" title={t("chat.newConversation")} aria-label={t("chat.newConversation")} onClick={resetChat}>
                 <Icon name="refresh" size={12} />
               </button>
             </div>
@@ -876,19 +917,19 @@ export default function App() {
                     void sendChat(chatInput);
                   }
                 }}
-                placeholder={isTyping ? "pi is thinking…" : `Ask pi to tune ${selectedApi.name}…`}
-                aria-label="Message pi agent"
+                placeholder={isTyping ? t("chat.thinking") : t("chat.placeholder", { name: selectedApi.name })}
+                aria-label={t("chat.messageAria")}
                 rows={1}
               />
               <div className="composer-bottom">
-                <span className="composer-hint"><Icon name="sparkles" size={9} className="spark" /> pi can edit this request</span>
+                <span className="composer-hint"><Icon name="sparkles" size={9} className="spark" /> {t("chat.canEdit")}</span>
                 <span className="composer-spacer" />
-                <span className="composer-hint">↵ to send</span>
+                <span className="composer-hint">{t("chat.sendHint")}</span>
                 <button
                   className={`chat-send ${chatInput.trim() && !isTyping ? "ready" : ""}`}
                   disabled={!chatInput.trim() || isTyping}
                   onClick={() => void sendChat(chatInput)}
-                  aria-label="Send message"
+                  aria-label={t("chat.sendAria")}
                 >
                   <Icon name="arrowUp" size={13} strokeWidth={2} />
                 </button>
@@ -901,8 +942,8 @@ export default function App() {
       <aside className="rail">
         <div className="rail-top">
           <div className="rail-heading">
-            <span className="rail-eyebrow"><span className="env-badge">ENV</span>Environment</span>
-            <span className="rail-tiny">{currentEnv.vars.length} variables</span>
+            <span className="rail-eyebrow"><span className="env-badge">ENV</span>{t("rail.environment")}</span>
+            <span className="rail-tiny">{t("rail.variablesCount", { count: currentEnv.vars.length })}</span>
           </div>
 
           <div className="env-card scene-enter-soft" key={`env-${selectedApi.id}`}>
@@ -912,7 +953,7 @@ export default function App() {
                   <i style={{ background: currentEnv.tone }} />
                 </span>
                 <span className="env-select-main">
-                  <span className="env-name">{activeEnvKey}<span className="env-live">ACTIVE</span></span>
+                  <span className="env-name">{activeEnvKey}<span className="env-live">{t("rail.active")}</span></span>
                   <span className="env-host">{currentEnv.host}</span>
                 </span>
                 <Icon name="chevronDown" size={12} />
@@ -936,11 +977,11 @@ export default function App() {
               )}
             </div>
 
-            <div className="env-inherit"><span className="pin-dot" />Scoped to <b>{selectedApi.name}</b></div>
+            <div className="env-inherit"><span className="pin-dot" />{t("rail.scoped")} <b>{selectedApi.name}</b></div>
 
             <div className="vars-head">
-              <span className="vars-title">Variables <span className="vars-count">{currentEnv.vars.length}</span></span>
-              <button className="icon-btn vars-add" title="Add variable" aria-label="Add environment variable" onClick={addEnvVar}>
+              <span className="vars-title">{t("rail.variables")} <span className="vars-count">{currentEnv.vars.length}</span></span>
+              <button className="icon-btn vars-add" title={t("rail.addVariable")} aria-label={t("rail.addVariable")} onClick={addEnvVar}>
                 <Icon name="plus" size={11} />
               </button>
             </div>
@@ -953,14 +994,14 @@ export default function App() {
                 return (
                   <div className="var-row" key={variable.key}>
                     <span className="var-key">{variable.key}</span>
-                    <span className={`var-value ${variable.secret && !isRevealed ? "secret" : ""}`} title={variable.secret && !isRevealed ? "Hidden secret" : variable.value}>{shownValue}</span>
+                    <span className={`var-value ${variable.secret && !isRevealed ? "secret" : ""}`} title={variable.secret && !isRevealed ? t("rail.hiddenSecret") : variable.value}>{shownValue}</span>
                     <div className={`var-actions ${variable.secret ? "always" : ""}`}>
                       {variable.secret && (
-                        <button className="var-action" title={isRevealed ? "Hide value" : "Reveal value"} aria-label={isRevealed ? "Hide value" : "Reveal value"} onClick={() => toggleReveal(variable.key)}>
+                        <button className="var-action" title={isRevealed ? t("rail.hideValue") : t("rail.revealValue")} aria-label={isRevealed ? t("rail.hideValue") : t("rail.revealValue")} onClick={() => toggleReveal(variable.key)}>
                           <Icon name={isRevealed ? "eyeOff" : "eye"} size={10} />
                         </button>
                       )}
-                      <button className="var-action" title="Copy value" aria-label={`Copy ${variable.key}`} onClick={() => copyValue(variable.value, variable.key + " copied")}>
+                      <button className="var-action" title={t("rail.copyValue", { key: variable.key })} aria-label={t("rail.copyValue", { key: variable.key })} onClick={() => copyValue(variable.value, t("rail.variableCopied", { key: variable.key }))}>
                         <Icon name="copy" size={10} />
                       </button>
                     </div>
@@ -968,33 +1009,33 @@ export default function App() {
                 );
               })}
             </div>
-            <div className="env-foot"><Icon name="lock" size={10} />Encrypted at rest · synced 2m ago</div>
+            <div className="env-foot"><Icon name="lock" size={10} />{t("rail.encrypted")}</div>
           </div>
         </div>
 
         <section className="history">
           <div className="history-head">
-            <div className="history-title">History <span className="history-count">{history.length}</span></div>
-            <span className="rail-tiny">All runs</span>
+            <div className="history-title">{t("rail.history")} <span className="history-count">{history.length}</span></div>
+            <span className="rail-tiny">{t("rail.allRuns")}</span>
           </div>
           <div className="history-filters">
             <button className={`hf-btn ${historyFilter === "all" ? "active" : ""}`} onClick={() => setHistoryFilter("all")}>
-              All <span>{history.length}</span>
+              {t("rail.all")} <span>{history.length}</span>
             </button>
             <button className={`hf-btn ${historyFilter === "api" ? "active" : ""}`} onClick={() => setHistoryFilter("api")}>
-              This API <span>{selectedApiHistoryCount}</span>
+              {t("rail.thisApi")} <span>{selectedApiHistoryCount}</span>
             </button>
           </div>
           <div className="history-list">
             {historyGroups.length === 0 ? (
               <div className="history-empty">
                 <Icon name="clock" size={18} />
-                <strong>No runs yet</strong>
-                Send this request to start a trace.
+                <strong>{t("rail.noRuns")}</strong>
+                {t("rail.noRunsHint")}
               </div>
             ) : historyGroups.map((group) => (
               <div key={group.date}>
-                <div className="history-day">{group.date}</div>
+                <div className="history-day">{formatHistoryDate(group.date, t)}</div>
                 {group.items.map((item) => (
                   <button className="history-item" key={item.id} onClick={() => showResponse(item)}>
                     <div className="hi-top">
@@ -1020,10 +1061,11 @@ export default function App() {
           onChange={(key: SettingsKey, value: AppSettings[SettingsKey]) => setDraftSettings((prev) => ({ ...prev, [key]: value }))}
           onClose={() => setSettingsOpen(false)}
           onSave={saveSettings}
+          t={t}
         />
       )}
       {responseData && (
-        <ResponseModal response={responseData} onClose={() => setResponseData(null)} notify={notify} />
+        <ResponseModal response={responseData} onClose={() => setResponseData(null)} notify={notify} t={t} locale={locale} />
       )}
       {toast && (
         <div className="toast" role="status" aria-live="polite">
