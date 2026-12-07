@@ -9,6 +9,12 @@ export function resolveTheme(setting: ThemeSetting, prefersDark: boolean): Resol
   return prefersDark ? "dark" : "light";
 }
 
+function paintTheme(setting: ThemeSetting, prefersDark: boolean): void {
+  const resolved = resolveTheme(setting, prefersDark);
+  document.documentElement.dataset.theme = resolved;
+  document.documentElement.style.colorScheme = resolved;
+}
+
 export function readStoredTheme(): ThemeSetting {
   try {
     const raw = localStorage.getItem("apiwolf.settings");
@@ -23,11 +29,7 @@ export function readStoredTheme(): ThemeSetting {
 export function applyTheme(setting: ThemeSetting): () => void {
   if (typeof window === "undefined" || typeof document === "undefined") return () => undefined;
   const media = window.matchMedia(THEME_QUERY);
-  const sync = () => {
-    const resolved = resolveTheme(setting, media.matches);
-    document.documentElement.dataset.theme = resolved;
-    document.documentElement.style.colorScheme = resolved;
-  };
+  const sync = () => paintTheme(setting, media.matches);
   sync();
 
   if (setting !== "system") return () => undefined;
@@ -40,5 +42,6 @@ export function applyTheme(setting: ThemeSetting): () => void {
 }
 
 export function applyStoredTheme(): void {
-  applyTheme(readStoredTheme());
+  if (typeof window === "undefined" || typeof document === "undefined") return;
+  paintTheme(readStoredTheme(), window.matchMedia(THEME_QUERY).matches);
 }
