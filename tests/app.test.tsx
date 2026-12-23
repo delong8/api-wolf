@@ -187,6 +187,17 @@ describe("apiwolf desktop UI", () => {
     expect(screen.getByTestId("app").style.zoom).toBe(String(zoom / 100));
   });
 
+  it("drops the retired diagnostics option without resetting other preferences", async () => {
+    const user = userEvent.setup();
+    localStorage.setItem("apiwolf.settings", JSON.stringify({ diagnostics: true, zoom: 125 }));
+    render(<App />);
+    await user.click(screen.getByTestId("open-settings"));
+    expect(screen.queryByText("Share anonymous diagnostics")).not.toBeInTheDocument();
+    const saved = JSON.parse(localStorage.getItem("apiwolf.settings") || "{}");
+    expect(saved).not.toHaveProperty("diagnostics");
+    expect(saved.zoom).toBe(125);
+  });
+
   it("applies and persists the language and theme settings", async () => {
     const user = userEvent.setup();
     let prefersDark = false;

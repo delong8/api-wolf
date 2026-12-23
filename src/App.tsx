@@ -49,7 +49,8 @@ function readStoredSettings(): AppSettings {
   try {
     const raw = localStorage.getItem("apiwolf.settings");
     if (!raw) return DEFAULT_SETTINGS;
-    const stored = JSON.parse(raw) as Partial<AppSettings>;
+    const stored = JSON.parse(raw) as Partial<AppSettings> & { diagnostics?: boolean };
+    delete stored.diagnostics;
     const zoom = typeof stored.zoom === "number" && Number.isFinite(stored.zoom)
       ? Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, Math.round(stored.zoom)))
       : DEFAULT_SETTINGS.zoom;

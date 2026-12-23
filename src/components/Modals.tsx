@@ -194,13 +194,6 @@ export function SettingsModal({ draft, onChange, onClose, onSave, t }: SettingsM
             </div>
             <Switch checked={draft.saveHistory} onChange={(value) => onChange("saveHistory", value)} label={t("settings.saveHistory")} />
           </div>
-          <div className="setting-row">
-            <div className="setting-copy">
-              <span className="setting-name">{t("settings.diagnostics")}</span>
-              <span className="setting-desc">{t("settings.diagnosticsDesc")}</span>
-            </div>
-            <Switch checked={draft.diagnostics} onChange={(value) => onChange("diagnostics", value)} label={t("settings.diagnostics")} />
-          </div>
         </section>
       </div>
       <div className="modal-foot">

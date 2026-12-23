@@ -94,7 +94,6 @@ export interface AppSettings {
   verifySSL: boolean;
   autoIdempotency: boolean;
   saveHistory: boolean;
-  diagnostics: boolean;
 }
 
 export type SettingsKey = keyof AppSettings;

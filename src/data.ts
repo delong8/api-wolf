@@ -300,7 +300,6 @@ export const DEFAULT_SETTINGS: AppSettings = {
   verifySSL: true,
   autoIdempotency: true,
   saveHistory: true,
-  diagnostics: false,
 };
 
 export const STATUS_TEXT: Record<number, string> = {
