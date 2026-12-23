@@ -1,4 +1,4 @@
-export type AgentSource = "pi-cli" | "local";
+export type AgentSource = "pi-cli" | "local" | "provider";
 
 export interface AgentApiContext {
   id: string;
@@ -16,6 +16,12 @@ export interface AgentAskRequest {
   systemPrompt?: string;
   api: AgentApiContext;
   env: string;
+  llm?: {
+    baseUrl: string;
+    apiKey: string;
+    model: string;
+    apiVersion: "chat-completions" | "response" | "responses" | "anthropic";
+  };
 }
 
 export interface AgentAskResponse {

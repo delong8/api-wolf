@@ -71,6 +71,10 @@ function registerIpc(): void {
     if (!payload || typeof payload.message !== "string") throw new Error("Invalid agent request.");
     return await agent.ask(payload);
   });
+  ipcMain.handle("agent:test-config", async (_event, payload) => {
+    if (!payload || typeof payload !== "object") throw new Error("Invalid LLM configuration.");
+    return await agent.testLlmConfig(payload as Parameters<PiAgent["testLlmConfig"]>[0]);
+  });
   ipcMain.handle("request:run", async (_event, payload: RequestRunInput) => {
     if (!payload || typeof payload.apiId !== "string") throw new Error("Invalid request payload.");
     return await simulateRequest(payload);

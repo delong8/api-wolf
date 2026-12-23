@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode, type RefObject } from "react";
-import type { AppInfo, AppSettings, ResponseData, SettingsKey } from "../types";
+import type { AppInfo, AppSettings, LlmConfig, ResponseData, SettingsKey } from "../types";
 import pkg from "../../package.json";
 import { ZOOM_MIN, ZOOM_MAX } from "../data";
 import type { Translator, UiLocale } from "../lib/i18n";
@@ -52,6 +52,7 @@ interface SettingsModalProps {
   onClose: () => void;
   onSave: () => void;
   t: Translator;
+  onTestLlm: (config: LlmConfig) => Promise<{ ok: boolean; message: string }>;
 }
 
 interface SegmentOption<T extends string> {
@@ -82,7 +83,18 @@ function SegmentedControl<T extends string>({ value, options, onChange, label }:
   );
 }
 
-export function SettingsModal({ draft, onChange, onClose, onSave, t }: SettingsModalProps) {
+export function SettingsModal({ draft, onChange, onClose, onSave, t, onTestLlm }: SettingsModalProps) {
+  const [testingLlm, setTestingLlm] = useState(false);
+  const [tested, setTested] = useState<{ config: LlmConfig; ok: boolean; message: string } | null>(null);
+  const testConnection = async () => {
+    setTestingLlm(true);
+    setTested(null);
+    try {
+      setTested({ config: draft.llm, ...await onTestLlm(draft.llm) });
+    } finally {
+      setTestingLlm(false);
+    }
+  };
   const languageOptions: Array<SegmentOption<AppSettings["language"]>> = [
     { value: "zh", label: t("settings.languageChinese") },
     { value: "en", label: t("settings.languageEnglish") },
@@ -179,6 +191,34 @@ export function SettingsModal({ draft, onChange, onClose, onSave, t }: SettingsM
         </section>
         <section className="settings-section">
           <div className="settings-section-title">pi agent</div>
+          <div className="llm-fields">
+            <label className="llm-field"><span className="setting-name">{t("settings.apiBaseUrl")}</span>
+              <input className="text-input" aria-label={t("settings.apiBaseUrl")} value={draft.llm.baseUrl} placeholder="https://api.openai.com/v1"
+                onChange={(event) => onChange("llm", { ...draft.llm, baseUrl: event.currentTarget.value, apiKey: "" })} />
+            </label>
+            <label className="llm-field"><span className="setting-name">{t("settings.apiKey")}</span>
+              <input className="text-input" type="password" aria-label={t("settings.apiKey")} value={draft.llm.apiKey} placeholder={t("settings.apiKeyPlaceholder")} onChange={(event) => onChange("llm", { ...draft.llm, apiKey: event.currentTarget.value })} />
+            </label>
+            <label className="llm-field"><span className="setting-name">{t("settings.model")}</span>
+              <input className="text-input" aria-label={t("settings.model")} value={draft.llm.model} placeholder="gpt-4o-mini" onChange={(event) => onChange("llm", { ...draft.llm, model: event.currentTarget.value })} />
+            </label>
+            <label className="llm-field"><span className="setting-name">{t("settings.apiVersion")}</span>
+              <select className="select-input llm-version" aria-label={t("settings.apiVersion")} value={draft.llm.apiVersion} onChange={(event) => onChange("llm", { ...draft.llm, apiVersion: event.currentTarget.value as LlmConfig["apiVersion"] })}>
+                <option value="chat-completions">/chat/completions</option>
+                <option value="response">/response</option>
+                <option value="responses">OpenAI /responses</option>
+                <option value="anthropic">Anthropic /messages</option>
+              </select>
+            </label>
+            <div className="llm-test-row">
+              <button className="btn" type="button" disabled={testingLlm} onClick={testConnection}>
+                {testingLlm ? t("settings.testingLlm") : t("settings.testLlm")}
+              </button>
+              {tested?.config === draft.llm && <span role="status" className="llm-test-message"
+                style={{ color: tested.ok ? "var(--green)" : "var(--red)" }}>{tested.message}</span>}
+            </div>
+          </div>
+          <span className="setting-desc llm-help">{t("settings.llmDesc")}</span>
           <label className="setting-name" htmlFor="system-prompt">{t("settings.systemPrompts")}</label>
           <span className="setting-desc" id="system-prompt-desc">{t("settings.systemPromptsDesc")}</span>
           <textarea id="system-prompt" aria-describedby="system-prompt-desc" rows={4}

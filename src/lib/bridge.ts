@@ -49,6 +49,9 @@ const browserFallback: ApiWolfBridge = {
     return localStatus();
   },
   askPi: localAsk,
+  async testLlmConfig() {
+    return { ok: false, message: "LLM testing is available in the desktop app." };
+  },
   runRequest: localRun,
 };
 

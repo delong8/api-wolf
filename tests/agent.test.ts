@@ -1,7 +1,7 @@
 import { chmodSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { buildFallbackReply, type AgentAskRequest } from "../shared/agent-rules";
 import { PiAgent } from "../electron/pi-agent";
 
@@ -19,6 +19,32 @@ const request: AgentAskRequest = {
     params: [{ key: "expand[]", value: "latest_charge", enabled: true }],
   },
 };
+
+describe("provider connections", () => {
+  afterEach(() => { vi.unstubAllGlobals(); });
+  const config = { baseUrl: "https://provider.test/v1/", model: "demo", apiKey: "dummy" };
+  it.each([
+    ["chat-completions", "chat/completions", { choices: [{ message: { content: "OK" } }] }],
+    ["response", "response", { output_text: "OK" }],
+    ["responses", "responses", { output: [{ content: [{ text: "OK" }] }] }],
+    ["anthropic", "messages", { content: [{ text: "OK" }] }],
+  ] as const)("tests and uses %s", async (apiVersion, endpoint, data) => {
+    const fetch = vi.fn(async () => Response.json(data));
+    vi.stubGlobal("fetch", fetch);
+    const agent = new PiAgent();
+    const llm = { ...config, apiVersion };
+    expect((await agent.testLlmConfig(llm)).ok).toBe(true);
+    expect(fetch).toHaveBeenCalledWith(config.baseUrl + endpoint, expect.objectContaining({ redirect: "error" }));
+    expect(await agent.ask({ ...request, llm })).toEqual({ reply: "OK", source: "provider" });
+  });
+  it("rejects a non-model response and reports authentication errors safely", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValueOnce(Response.json({})).mockResolvedValueOnce(new Response("dummy", { status: 401 })));
+    const agent = new PiAgent();
+    const llm = { ...config, apiVersion: "responses" as const };
+    expect((await agent.testLlmConfig(llm)).ok).toBe(false);
+    expect(await agent.testLlmConfig(llm)).toMatchObject({ ok: false, status: 401 });
+  });
+});
 
 describe("pi agent fallback", () => {
   it("explains the selected endpoint and environment", () => {

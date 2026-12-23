@@ -43,6 +43,7 @@ import type {
   RequestTab,
   ResponseData,
   SettingsKey,
+  LlmConfig,
 } from "./types";
 
 function readStoredSettings(): AppSettings {
@@ -55,7 +56,8 @@ function readStoredSettings(): AppSettings {
       ? Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, Math.round(stored.zoom)))
       : DEFAULT_SETTINGS.zoom;
     const systemPrompt = typeof stored.systemPrompt === "string" ? stored.systemPrompt : "";
-    return { ...DEFAULT_SETTINGS, ...stored, zoom, systemPrompt };
+    const llm = { ...DEFAULT_SETTINGS.llm, ...stored.llm, apiKey: "" };
+    return { ...DEFAULT_SETTINGS, ...stored, zoom, systemPrompt, llm };
   } catch {
     return DEFAULT_SETTINGS;
   }
@@ -184,7 +186,8 @@ export default function App() {
 
   useEffect(() => {
     try {
-      localStorage.setItem("apiwolf.settings", JSON.stringify(settings));
+      const { baseUrl, model, apiVersion } = settings.llm;
+      localStorage.setItem("apiwolf.settings", JSON.stringify({ ...settings, llm: { baseUrl, model, apiVersion } }));
     } catch {
       // Settings persistence is best-effort in restricted browser contexts.
     }
@@ -297,10 +300,24 @@ export default function App() {
   };
 
   const saveSettings = () => {
-    setSettings(draftSettings);
+    const { baseUrl, model, apiKey, apiVersion } = draftSettings.llm;
+    setSettings({ ...draftSettings, llm: { baseUrl: baseUrl.trim(), model: model.trim(), apiKey: apiKey.trim(), apiVersion } });
+    setAgentNote("");
     setSettingsOpen(false);
     const nextT = createTranslator(resolveLocale(draftSettings.language, preferredLanguage));
     notify(nextT("app.settingsSaved"));
+  };
+
+  const testLlm = async (config: LlmConfig): Promise<{ ok: boolean; message: string }> => {
+    const { baseUrl, model, apiKey, apiVersion } = config;
+    if (!baseUrl.trim() || !model.trim() || !apiKey.trim()) return { ok: false, message: t("settings.required") };
+    if (!window.apiwolf) return { ok: false, message: t("settings.desktop") };
+    try {
+      const { ok, status } = await getBridge().testLlmConfig({ baseUrl: baseUrl.trim(), model: model.trim(), apiKey: apiKey.trim(), apiVersion });
+      return { ok, message: (ok ? t("settings.connected") : t("settings.failed")) + (status ? " (HTTP " + status + ")" : "") };
+    } catch {
+      return { ok: false, message: t("settings.failed") };
+    }
   };
 
   const chooseEnv = (key: string) => {
@@ -515,14 +532,14 @@ export default function App() {
     };
     try {
       const [response] = await Promise.all([
-        getBridge().askPi({ message: content, api: contextApi, env: envName, systemPrompt: settings.systemPrompt }),
+        getBridge().askPi({ message: content, api: contextApi, env: envName, systemPrompt: settings.systemPrompt, llm: settings.llm }),
         wait(650),
       ]);
       if (response.source === "local") {
         setAgentStatus((prev) => ({ ...prev, mode: "local" }));
         setAgentNote(response.detail || "");
       } else {
-        setAgentStatus((prev) => ({ ...prev, mode: "cli", available: true }));
+        if (response.source === "pi-cli") setAgentStatus((prev) => ({ ...prev, mode: "cli", available: true }));
         setAgentNote("");
       }
       appendAssistantReply(api.id, envName, response.reply);
@@ -948,7 +965,8 @@ export default function App() {
               <div className="pi-name">{t("chat.agentName")} <span className="pi-chip">{t("chat.agentChip")}</span></div>
               <div className="pi-sub" title={agentNote || (agentStatus.mode === "cli" ? t("chat.cliConnected") : t("chat.localFallbackReady"))}>
                 <span className={`online-dot ${agentStatus.mode === "local" ? "local" : ""}`} />
-                {agentStatus.mode === "cli" ? t("chat.cliReady") : t("chat.localFallback")} · {t("chat.environment", { env: activeEnvKey })}
+                {settings.llm.baseUrl && settings.llm.apiKey && settings.llm.model && !agentNote && window.apiwolf
+                  ? settings.llm.model : agentStatus.mode === "cli" ? t("chat.cliReady") : t("chat.localFallback")} · {t("chat.environment", { env: activeEnvKey })}
               </div>
             </div>
             <div className="chat-head-right">
@@ -1143,6 +1161,7 @@ export default function App() {
           onChange={(key: SettingsKey, value: AppSettings[SettingsKey]) => setDraftSettings((prev) => ({ ...prev, [key]: value }))}
           onClose={() => setSettingsOpen(false)}
           onSave={saveSettings}
+          onTestLlm={testLlm}
           t={t}
         />
       )}

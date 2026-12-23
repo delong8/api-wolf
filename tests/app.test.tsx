@@ -23,6 +23,7 @@ function installBridge(): ApiWolfBridge {
       reply: "Explain: POST /v1/charges uses {{api_key}} from Sandbox.",
       source: "pi-cli",
     }),
+    testLlmConfig: vi.fn().mockResolvedValue({ ok: true, message: "LLM reachable (200).", status: 200 }),
     runRequest: vi.fn().mockResolvedValue({
       status: 200,
       duration: 103,
@@ -179,6 +180,33 @@ describe("apiwolf desktop UI", () => {
     await user.click(screen.getByRole("button", { name: /Explain this request/i }));
     expect(await screen.findByText(/Explain: POST \/v1\/charges/)).toBeInTheDocument();
     expect(bridge.askPi).toHaveBeenCalledWith(expect.objectContaining({ systemPrompt: prompt }));
+  });
+
+  it("edits, persists and tests the configured LLM provider", async () => {
+    const user = userEvent.setup();
+    const bridge = installBridge();
+    const view = render(<App />);
+    await user.click(screen.getByTestId("open-settings"));
+    const settings = screen.getByRole("dialog");
+    await user.type(within(settings).getByLabelText("API Base URL"), "https://llm.example.test/v1");
+    await user.type(within(settings).getByLabelText("API Key"), "secret-key");
+    await user.type(within(settings).getByLabelText("Model"), "model-test");
+    await user.selectOptions(within(settings).getByLabelText("API Version"), "anthropic");
+    await user.click(within(settings).getByRole("button", { name: "Test connection" }));
+    expect(bridge.testLlmConfig).toHaveBeenCalledWith({
+      baseUrl: "https://llm.example.test/v1",
+      apiKey: "secret-key",
+      model: "model-test",
+      apiVersion: "anthropic",
+    });
+    expect(await within(settings).findByText(/Connection successful/)).toBeInTheDocument();
+    await user.click(within(settings).getByRole("button", { name: "Save changes" }));
+    expect(JSON.parse(localStorage.getItem("apiwolf.settings") || "{}").llm).toEqual({
+      baseUrl: "https://llm.example.test/v1",
+      model: "model-test",
+      apiVersion: "anthropic",
+    });
+    view.unmount();
   });
 
   it("routes free-form questions to the pi agent bridge", async () => {

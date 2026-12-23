@@ -295,6 +295,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   theme: "system",
   zoom: 100,
   systemPrompt: "",
+  llm: { baseUrl: "", apiKey: "", model: "", apiVersion: "chat-completions" },
   timeout: "30 seconds",
   followRedirects: true,
   verifySSL: true,

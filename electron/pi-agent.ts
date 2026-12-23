@@ -80,6 +80,58 @@ export class PiAgent {
   private unavailableUntil = 0;
   private lastFailure = "";
 
+  private configuredEndpoint(config: NonNullable<AgentAskRequest["llm"]>): string {
+    const url = new URL(config.baseUrl.trim());
+    const local = ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname);
+    if ((url.protocol !== "https:" && !(local && url.protocol === "http:")) || url.username || url.password || url.search || url.hash) throw new Error("Invalid endpoint");
+    const base = url.href.replace(/\/+$/, "");
+    const suffix = { "chat-completions": "/chat/completions", responses: "/responses", response: "/response", anthropic: "/messages" }[config.apiVersion];
+    if (typeof suffix !== "string") throw new Error("Invalid protocol");
+    if (base.endsWith(suffix)) return base;
+    return base + suffix;
+  }
+
+  private async requestConfiguredLlm(config: NonNullable<AgentAskRequest["llm"]>, request?: AgentAskRequest): Promise<AgentAskResponse> {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), request ? 30_000 : 15_000);
+    try {
+      const prompt = request ? buildPrompt(request) : "Reply with OK.";
+      const system = request ? request.systemPrompt?.trim() || SYSTEM_PROMPT : undefined;
+      const headers: Record<string, string> = { "content-type": "application/json" };
+      let body: Record<string, unknown>;
+      if (config.apiVersion === "anthropic") {
+        headers["x-api-key"] = config.apiKey;
+        headers["anthropic-version"] = "2023-06-01";
+        body = { model: config.model, max_tokens: request ? 1024 : 32, system, messages: [{ role: "user", content: prompt }] };
+      } else {
+        headers.authorization = "Bearer " + config.apiKey;
+        body = config.apiVersion !== "chat-completions"
+          ? { model: config.model, instructions: system, input: prompt }
+          : { model: config.model, messages: [...(system ? [{ role: "system", content: system }] : []), { role: "user", content: prompt }] };
+      }
+      const response = await fetch(this.configuredEndpoint(config), { method: "POST", redirect: "error", headers, body: JSON.stringify(body), signal: controller.signal });
+      if (!response.ok) throw new Error("HTTP " + response.status);
+      type Block = { text?: string };
+      const data = await response.json() as { choices?: Array<{ message?: { content?: string } }>; output_text?: string; output?: Array<{ content?: Block[] }>; content?: Block[] };
+      const reply = config.apiVersion === "anthropic" ? data.content?.map(item => item.text).join("")
+        : config.apiVersion === "chat-completions" ? data.choices?.[0]?.message?.content
+        : data.output_text || data.output?.flatMap(item => item.content || []).map(item => item.text).join("");
+      if (typeof reply !== "string" || !reply.trim()) throw new Error("Invalid reply");
+      return { reply, source: "provider" };
+    } finally { clearTimeout(timer); }
+  }
+
+  async testLlmConfig(config: NonNullable<AgentAskRequest["llm"]>): Promise<{ ok: boolean; message: string; status?: number }> {
+    if (!config.baseUrl.trim() || !config.apiKey.trim() || !config.model.trim()) return { ok: false, message: "Base URL, API key and model are required." };
+    try {
+      await this.requestConfiguredLlm(config);
+      return { ok: true, message: "Connected" };
+    } catch (error) {
+      const status = error instanceof Error && /^HTTP \d{3}$/.test(error.message) ? Number(error.message.slice(5)) : undefined;
+      return { ok: false, status, message: "Connection failed" };
+    }
+  }
+
   getStatus(): AgentStatus {
     if (this.statusCache) return this.statusCache;
     const binary = resolvePiBinary();
@@ -101,6 +153,10 @@ export class PiAgent {
   async ask(request: AgentAskRequest): Promise<AgentAskResponse> {
     const message = request.message.trim();
     if (!message) throw new Error("A message is required.");
+    if (request.llm?.baseUrl.trim() && request.llm.apiKey.trim() && request.llm.model.trim()) {
+      try { return await this.requestConfiguredLlm(request.llm, request); }
+      catch { return { reply: buildFallbackReply(request), source: "local", detail: "Configured LLM request failed" }; }
+    }
     const status = this.getStatus();
     if (!status.available || !status.path || Date.now() < this.unavailableUntil) {
       return { reply: buildFallbackReply(request), source: "local", detail: this.lastFailure || undefined };

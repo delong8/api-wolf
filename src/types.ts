@@ -5,6 +5,7 @@ export type RequestTab = "params" | "headers" | "body" | "auth";
 export type HistoryFilter = "all" | "api";
 export type LanguageSetting = "zh" | "en" | "system";
 export type ThemeSetting = "light" | "dark" | "system";
+export type LlmConfig = NonNullable<AgentAskRequest["llm"]>;
 
 export interface EnvVariable {
   key: string;
@@ -89,6 +90,7 @@ export interface AppSettings {
   theme: ThemeSetting;
   zoom: number;
   systemPrompt: string;
+  llm: LlmConfig;
   timeout: string;
   followRedirects: boolean;
   verifySSL: boolean;
@@ -135,6 +137,7 @@ export interface ApiWolfBridge {
   getAppInfo(): Promise<AppInfo>;
   getAgentStatus(): Promise<AgentStatus>;
   askPi(payload: AgentAskRequest): Promise<AgentAskResponse>;
+  testLlmConfig(config: LlmConfig): Promise<{ ok: boolean; message: string; status?: number }>;
   runRequest(payload: RequestRunPayload): Promise<RequestRunResult>;
 }
 
