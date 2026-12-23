@@ -45,6 +45,27 @@ describe("apiwolf desktop UI", () => {
     installBridge();
   });
 
+  it("creates, edits, duplicates and deletes APIs in the targeted group", async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    const group = screen.getByTestId("collections").querySelector<HTMLElement>(".group")!;
+    const choose = async (target: Element, name: string) => {
+      fireEvent.contextMenu(target);
+      await user.click(screen.getByRole("menuitem", { name }));
+    };
+    await choose(group.querySelector(".group-head")!, "Add API");
+    fireEvent.change(screen.getByLabelText("API name"), { target: { value: "Example" } });
+    await user.click(screen.getByText("Done"));
+    await choose(within(group).getByText("Example"), "Duplicate");
+    expect(screen.getByLabelText("API name")).toHaveValue("Example (copy)");
+    await choose(within(group).getByText("Example"), "Edit");
+    expect(screen.getByLabelText("API name")).toHaveValue("Example");
+    const confirm = vi.spyOn(window, "confirm").mockReturnValue(true);
+    await choose(within(group).getByText("Example (copy)"), "Delete");
+    confirm.mockRestore();
+    expect(within(group).queryByText("Example (copy)")).toBeNull();
+  });
+
   it("shows application details and returns focus when About closes", async () => {
     const user = userEvent.setup();
     render(<App />);

@@ -66,7 +66,10 @@ function messageId(prefix: string): string {
 }
 
 export default function App() {
-  const [customApis, setCustomApis] = useState<Api[]>([]);
+  const [allGroups, setAllGroups] = useState(BASE_GROUPS);
+  const [editing, setEditing] = useState(false);
+  const [menu, setMenu] = useState<{ groupId: string; api?: Api; x: number; y: number } | null>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
   const [selectedId, setSelectedId] = useState("create-charge");
   const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
   const [query, setQuery] = useState("");
@@ -106,10 +109,32 @@ export default function App() {
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const sendingRef = useRef<string | null>(null);
 
-  const allGroups = useMemo(() => {
-    if (!customApis.length) return BASE_GROUPS;
-    return [...BASE_GROUPS, { id: "scratch", name: "Scratchpad", color: "#98a0ad", apis: customApis }];
-  }, [customApis]);
+  useEffect(() => {
+    if (!menu) return;
+    const close = () => setMenu(null);
+    const outside = (event: Event) => {
+      if (!menuRef.current?.contains(event.target as Node)) close();
+    };
+    document.addEventListener("pointerdown", outside, true);
+    document.addEventListener("scroll", close, true);
+    window.addEventListener("blur", close);
+    window.addEventListener("resize", close);
+    return () => {
+      document.removeEventListener("pointerdown", outside, true);
+      document.removeEventListener("scroll", close, true);
+      window.removeEventListener("blur", close);
+      window.removeEventListener("resize", close);
+    };
+  }, [menu]);
+
+  const openMenu = (event: React.MouseEvent, groupId: string, api?: Api) => {
+    event.preventDefault();
+    const scale = settings.zoom / 100;
+    setMenu({ groupId, api,
+      x: Math.max(0, Math.min(event.clientX / scale, window.innerWidth / scale - 154)),
+      y: Math.max(0, Math.min(event.clientY / scale, window.innerHeight / scale - (api ? 106 : 46))),
+    });
+  };
   const allApis = useMemo(() => flattenApis(allGroups), [allGroups]);
   const locale = resolveLocale(settings.language, preferredLanguage);
   const t = useMemo(() => createTranslator(locale), [locale]);
@@ -195,6 +220,7 @@ export default function App() {
   };
 
   const selectApi = (api: Api) => {
+    setEditing(false);
     setSelectedId(api.id);
     setActiveEnvKey(envByApi[api.id] || api.env);
     setActiveTab("params");
@@ -213,10 +239,20 @@ export default function App() {
     });
   };
 
-  const addApi = () => {
+  const updateApi = (changes: Partial<Pick<Api, "method" | "name" | "path" | "description">>) => {
+    setAllGroups((groups) => groups.map((group) => group.id !== selectedGroup?.id ? group : {
+      ...group, apis: group.apis.map((api) => api.id === selectedId ? { ...api, ...changes } : api),
+    }));
+  };
+
+  const addApi = (groupId = "scratch", source?: Api) => {
     const number = draftCounter;
-    const api: Api = {
-      id: `draft-${Date.now()}`,
+    const id = messageId("draft");
+    const api: Api = source ? {
+      ...source, id, name: t("app.copyName", { name: source.name }),
+      env: envByApi[source.id] || source.env, last: null,
+    } : {
+      id,
       method: "GET",
       name: t("app.newRequestName", { number }),
       path: "/v1/untitled",
@@ -226,16 +262,33 @@ export default function App() {
       last: null,
       description: t("app.newRequestDescription"),
     };
-    setCustomApis((prev) => [...prev, api]);
-    setRequestStore((prev) => ({ ...prev, [api.id]: makeRequestConfig(api) }));
+    setAllGroups((groups) => groups.some((group) => group.id === groupId)
+      ? groups.map((group) => group.id === groupId ? { ...group, apis: [...group.apis, api] } : group)
+      : [...groups, { id: "scratch", name: "Scratchpad", color: "#98a0ad", apis: [api] }]);
+    setRequestStore((prev) => ({ ...prev, [id]: source ? clone(prev[source.id] || makeRequestConfig(source)) : makeRequestConfig(api) }));
     setLastRuns((prev) => ({ ...prev, [api.id]: null }));
-    setSelectedId(api.id);
-    setActiveEnvKey(api.env);
-    setActiveTab("params");
-    setCollapsed((prev) => ({ ...prev, scratch: false }));
-    setQuery("");
-    setDraftCounter(number + 1);
-    notify(t("app.newRequestAdded"));
+    selectApi(api);
+    setEditing(true);
+    setCollapsed((prev) => ({ ...prev, [groupId]: false }));
+    if (!source) setDraftCounter(number + 1);
+    if (!source && groupId === "scratch") notify(t("app.newRequestAdded"));
+  };
+
+  const deleteApi = (api: Api) => {
+    if (!window.confirm(t("app.confirmDelete", { name: api.name }))) return;
+    setAllGroups((groups) => groups.map((group) => ({
+      ...group, apis: group.apis.filter((item) => item.id !== api.id),
+    })));
+    setRequestStore((prev) => {
+      const next = { ...prev };
+      delete next[api.id];
+      return next;
+    });
+    if (api.id === selectedId) {
+      const next = allApis.find((item) => item.id !== api.id);
+      if (next) selectApi(next);
+      else addApi(selectedGroup?.id);
+    }
   };
 
   const openSettings = () => {
@@ -590,6 +643,7 @@ export default function App() {
         return;
       }
       if (event.key === "Escape") {
+        setMenu(null);
         setSettingsOpen(false);
         setResponseData(null);
         setEnvMenuOpen(false);
@@ -633,7 +687,7 @@ export default function App() {
 
         <div className="collection-bar">
           <span className="eyebrow">{t("app.collections")}</span>
-          <button className="icon-btn" title={t("app.newRequest")} aria-label={t("app.newRequest")} onClick={addApi}>
+          <button className="icon-btn" title={t("app.newRequest")} aria-label={t("app.newRequest")} onClick={() => addApi()}>
             <Icon name="plus" size={12} />
           </button>
         </div>
@@ -650,7 +704,8 @@ export default function App() {
             const groupName = localizedGroupName(group.id, group.name, t);
             return (
               <div className={`group ${isCollapsed ? "collapsed" : ""}`} key={group.id}>
-                <button className="group-head" onClick={() => toggleGroup(group.id)} aria-expanded={!isCollapsed}>
+                <button className="group-head" onClick={() => toggleGroup(group.id)} aria-expanded={!isCollapsed}
+                  onContextMenu={(event) => openMenu(event, group.id)}>
                   <Icon name="chevronDown" size={11} className="group-chevron" />
                   <span className="group-dot" style={{ background: group.color }} />
                   <span className="group-name">{groupName}</span>
@@ -664,6 +719,7 @@ export default function App() {
                         ref={selectedApi.id === api.id ? selectedItemRef : null}
                         className={`api-item ${selectedApi.id === api.id ? "active" : ""}`}
                         onClick={() => selectApi(api)}
+                        onContextMenu={(event) => openMenu(event, group.id, api)}
                         title={`${api.method} ${api.path}`}
                       >
                         <MethodBadge method={api.method} />
@@ -687,6 +743,16 @@ export default function App() {
         </div>
       </aside>
 
+      {menu && (
+        <div ref={menuRef} className="collection-menu" role="menu" style={{ left: menu.x, top: menu.y }}
+          onClick={() => setMenu(null)} onContextMenu={(event) => event.preventDefault()}>
+          {menu.api ? <>
+            <button role="menuitem" autoFocus onClick={() => { selectApi(menu.api!); setEditing(true); }}>{t("app.edit")}</button>
+            <button role="menuitem" className="danger" onClick={() => deleteApi(menu.api!)}>{t("app.delete")}</button>
+            <button role="menuitem" onClick={() => addApi(menu.groupId, menu.api)}>{t("app.duplicate")}</button>
+          </> : <button role="menuitem" autoFocus onClick={() => addApi(menu.groupId)}>{t("app.addApi")}</button>}
+        </div>
+      )}
       <main className="center" inert={aboutOpen}>
         <div className="center-scroll scene-enter" data-testid="api-scene" key={selectedApi.id}>
           <div className="crumbs-row">
@@ -702,13 +768,25 @@ export default function App() {
           <div className="api-heading">
             <div className="api-heading-main">
               <div className="api-title-row">
-                <MethodBadge method={selectedApi.method} size="lg" />
-                <h1 className="api-title">{selectedApi.name}</h1>
+                {editing ? <>
+                  <select className="api-field" aria-label={t("app.method")} value={selectedApi.method}
+                    onChange={(event) => updateApi({ method: event.target.value as Api["method"] })}>
+                    {["GET", "POST", "PUT", "PATCH", "DELETE"].map((method) => <option key={method}>{method}</option>)}
+                  </select>
+                  <input autoFocus onFocus={(event) => event.target.select()} className="api-field api-title" aria-label={t("app.apiName")}
+                    value={selectedApi.name} onChange={(event) => updateApi({ name: event.target.value })} />
+                </> : <>
+                  <MethodBadge method={selectedApi.method} size="lg" />
+                  <h1 className="api-title">{selectedApi.name}</h1>
+                </>}
                 {selectedApi.tag === "Draft" && <span className="draft-chip">{t("app.draft")}</span>}
               </div>
-              <p className="api-description">{selectedApi.description}</p>
+              {editing ? <textarea className="api-field api-description" aria-label={t("app.description")}
+                value={selectedApi.description} onChange={(event) => updateApi({ description: event.target.value })} />
+                : <p className="api-description">{selectedApi.description}</p>}
             </div>
             <div className="head-actions">
+              {editing && <button className="api-field" onClick={() => setEditing(false)}>{t("app.done")}</button>}
               <button
                 className={`icon-btn star-btn ${isFav ? "active" : ""}`}
                 title={isFav ? t("app.favoriteRemove") : t("app.favoriteAdd")}
@@ -748,7 +826,9 @@ export default function App() {
           <div className="url-card">
             <div className="url-main">
               <span className="url-token">{"{{base_url}}"}</span>
-              <span className="url-path">{selectedApi.path}</span>
+              {editing ? <input className="api-field url-path" aria-label={t("app.path")}
+                value={selectedApi.path} onChange={(event) => updateApi({ path: event.target.value })} />
+                : <span className="url-path">{selectedApi.path}</span>}
             </div>
             <div className="url-actions">
               <button className="icon-btn url-copy" title={t("app.copyResolvedUrl")} aria-label={t("app.copyResolvedUrl")} onClick={() => copyValue(baseUrl + selectedApi.path, t("app.resolvedUrlCopied"))}>
