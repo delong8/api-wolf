@@ -24,6 +24,7 @@
 
     * { box-sizing: border-box; }
     html, body { height: 100%; }
+    #root { height: 100%; overflow: auto; }
     body {
       margin: 0;
       overflow: hidden;
@@ -55,8 +56,11 @@
       position: relative;
       isolation: isolate;
       display: grid;
-      grid-template-columns: clamp(248px, 19vw, 278px) minmax(0, 1fr) clamp(292px, 23vw, 334px);
-      height: 100dvh;
+      --sidebar-default: clamp(248px, 19vw, 278px);
+      --rail-width: clamp(292px, 23vw, 334px);
+      --rail-size: min(var(--rail-width), 100% - 210px - 400px);
+      grid-template-columns: min(var(--sidebar-width, var(--sidebar-default)), 100% - var(--rail-size) - 400px) minmax(0, 1fr) var(--rail-size);
+      height: 100%;
       min-height: 640px;
       min-width: 980px;
       overflow: hidden;
@@ -105,7 +109,16 @@
     .method.xs { width: 31px; height: 15px; font-size: 7.5px; border-radius: 3px; }
 
     /* Sidebar */
+    .sidebar-divider {
+      position: absolute; inset: 0 -5px 0 auto; width: 9px; z-index: 2;
+      cursor: col-resize; touch-action: none; user-select: none; -webkit-app-region: no-drag;
+    }
+    .rail > .sidebar-divider { left: -5px; right: auto; }
+    .sidebar-divider:is(:hover, :active, :focus-visible)::after {
+      content: ''; position: absolute; inset: 0 3px; background: var(--accent);
+    }
     .sidebar {
+      z-index: 2;
       display: flex; flex-direction: column; min-width: 0;
       border-right: 1px solid var(--line);
       background: rgba(10, 11, 15, 0.94);
@@ -687,7 +700,7 @@
       animation: overlay-in 0.16s ease-out both;
     }
     .modal {
-      width: min(600px, 100%); max-height: calc(100dvh - 48px);
+      width: min(600px, 100%); max-height: 100%;
       display: flex; flex-direction: column; overflow: hidden;
       border: 1px solid rgba(255, 255, 255, 0.105); border-radius: 15px;
       background: #101319; box-shadow: 0 32px 90px rgba(0, 0, 0, 0.58);
@@ -721,6 +734,8 @@
       background: var(--panel-raised); color: var(--text); font-size: 11px; line-height: 1.5;
     }
     #system-prompt::placeholder { color: var(--text-3); }
+    #settings-zoom { accent-color: var(--accent); cursor: pointer; }
+    .zoom-value { width: 4ch; text-align: right; font: 11px var(--mono); color: var(--text); }
     .setting-copy { min-width: 0; flex: 1; }
     .setting-name { display: block; color: #d7dce4; font-size: 10.5px; line-height: 1.4; }
     .setting-desc { display: block; margin-top: 1px; color: #626b79; font-size: 8.8px; line-height: 1.45; }
@@ -1044,7 +1059,7 @@
       .api-title { font-size: 21px; }
     }
     @media (max-width: 1080px) {
-      .app { grid-template-columns: 238px minmax(0, 1fr) 278px; }
+      .app { --sidebar-default: 238px; --rail-width: 278px; }
       .search-kbd { display: none; }
       .search-input { padding-right: 10px; }
       .chat-context { display: none; }

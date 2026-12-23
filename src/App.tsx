@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { buildFallbackReply, type AgentStatus } from "../shared/agent-rules";
-import { DEFAULT_SETTINGS, BASE_GROUPS, ENVIRONMENT_SEED, INITIAL_HISTORY } from "./data";
+import { DEFAULT_SETTINGS, BASE_GROUPS, ENVIRONMENT_SEED, INITIAL_HISTORY, ZOOM_MIN, ZOOM_MAX } from "./data";
 import { SettingsModal, ResponseModal } from "./components/Modals";
+import { SidebarDivider } from "./components/SidebarDivider";
 import { Icon, JsonBlock, Logo, MethodBadge, RichText, TemplateValue } from "./components/Icon";
 import { getBridge } from "./lib/bridge";
 import {
@@ -49,8 +50,11 @@ function readStoredSettings(): AppSettings {
     const raw = localStorage.getItem("apiwolf.settings");
     if (!raw) return DEFAULT_SETTINGS;
     const stored = JSON.parse(raw) as Partial<AppSettings>;
+    const zoom = typeof stored.zoom === "number" && Number.isFinite(stored.zoom)
+      ? Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, Math.round(stored.zoom)))
+      : DEFAULT_SETTINGS.zoom;
     const systemPrompt = typeof stored.systemPrompt === "string" ? stored.systemPrompt : "";
-    return { ...DEFAULT_SETTINGS, ...stored, systemPrompt };
+    return { ...DEFAULT_SETTINGS, ...stored, zoom, systemPrompt };
   } catch {
     return DEFAULT_SETTINGS;
   }
@@ -593,8 +597,9 @@ export default function App() {
   }, []);
 
   return (
-    <div className="app" data-testid="app">
-      <aside className="sidebar">
+    <div className="app" data-testid="app" style={{ zoom: settings.zoom / 100 }}>
+      <aside id="sidebar" className="sidebar">
+        <SidebarDivider label={t("app.resizeSidebar")} zoom={settings.zoom / 100} />
         <div className="brand" title={appInfo ? `apiwolf ${appInfo.versionLabel}` : "apiwolf"}>
           <Logo />
           <div className="brand-lockup">
@@ -946,7 +951,8 @@ export default function App() {
         </section>
       </main>
 
-      <aside className="rail">
+      <aside id="rail" className="rail">
+        <SidebarDivider side="right" label={t("app.resizeRail")} zoom={settings.zoom / 100} />
         <div className="rail-top">
           <div className="rail-heading">
             <span className="rail-eyebrow"><span className="env-badge">ENV</span>{t("rail.environment")}</span>

@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from "react";
 import type { AppSettings, ResponseData, SettingsKey } from "../types";
+import { ZOOM_MIN, ZOOM_MAX } from "../data";
 import type { Translator, UiLocale } from "../lib/i18n";
 import { byteSize, copyToClipboard, statusLabel } from "../lib/utils";
 import { Icon, JsonBlock, MethodBadge, Switch } from "./Icon";
@@ -95,6 +96,16 @@ export function SettingsModal({ draft, onChange, onClose, onSave, t }: SettingsM
               onChange={(value) => onChange("theme", value)}
               label={t("settings.theme")}
             />
+          </div>
+          <div className="setting-row">
+            <div className="setting-copy">
+              <label className="setting-name" htmlFor="settings-zoom">{t("settings.zoom")}</label>
+              <span className="setting-desc">{t("settings.zoomDesc")}</span>
+            </div>
+            <input id="settings-zoom" type="range" min={ZOOM_MIN} max={ZOOM_MAX}
+              value={draft.zoom} aria-valuetext={draft.zoom + "%"}
+              onChange={(event) => onChange("zoom", event.currentTarget.valueAsNumber)} />
+            <output className="zoom-value" htmlFor="settings-zoom">{draft.zoom}%</output>
           </div>
         </section>
         <section className="settings-section">

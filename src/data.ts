@@ -287,9 +287,13 @@ export const INITIAL_HISTORY: HistoryEntry[] = [
   { id: "run_06", apiId: "replay-webhook", method: "POST", name: "Replay webhook", path: "/v1/webhooks/replay", status: 202, duration: 88, time: "15:04", date: "Yesterday" },
 ];
 
+export const ZOOM_MIN = 50;
+export const ZOOM_MAX = 200;
+
 export const DEFAULT_SETTINGS: AppSettings = {
   language: "system",
   theme: "system",
+  zoom: 100,
   systemPrompt: "",
   timeout: "30 seconds",
   followRedirects: true,

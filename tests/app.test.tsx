@@ -45,6 +45,40 @@ describe("apiwolf desktop UI", () => {
     installBridge();
   });
 
+  it("resizes the sidebar at the active zoom, remembers it and resets on double-click", () => {
+    localStorage.setItem("apiwolf.settings", JSON.stringify({ zoom: 150 }));
+    const view = render(<App />);
+    const handle = screen.getByRole("separator", { name: /Resize sidebar/ });
+    Object.defineProperty(handle.parentElement!, "offsetWidth", { value: 250 });
+    Object.defineProperty(handle, "setPointerCapture", { value: vi.fn() });
+    const width = () => screen.getByTestId("app").style.getPropertyValue("--sidebar-width");
+    fireEvent.pointerDown(handle, { pointerId: 1, button: 0, clientX: 375 });
+    fireEvent.pointerMove(handle, { pointerId: 1, clientX: 450 });
+    expect(width()).toBe("300px");
+    fireEvent.lostPointerCapture(handle, { pointerId: 1 });
+    view.unmount();
+    render(<App />);
+    expect(width()).toBe("300px");
+    fireEvent.doubleClick(screen.getByRole("separator", { name: /Resize sidebar/ }));
+    expect(width()).toBe("");
+  });
+
+  it("widens the right panel on leftward drag and resets it independently", () => {
+    localStorage.setItem("apiwolf.sidebarWidth", "265");
+    render(<App />);
+    const handle = screen.getByRole("separator", { name: /Resize right sidebar/ });
+    Object.defineProperty(handle.parentElement!, "offsetWidth", { value: 300 });
+    Object.defineProperty(handle, "setPointerCapture", { value: vi.fn() });
+    fireEvent.pointerDown(handle, { pointerId: 2, button: 0, clientX: 900 });
+    fireEvent.pointerMove(handle, { pointerId: 2, clientX: 820 });
+    fireEvent.lostPointerCapture(handle, { pointerId: 2 });
+    expect(localStorage.getItem("apiwolf.railWidth")).toBe("380");
+    expect(screen.getByTestId("app").style.getPropertyValue("--rail-width")).toBe("380px");
+    fireEvent.doubleClick(handle);
+    expect(localStorage.getItem("apiwolf.railWidth")).toBeNull();
+    expect(localStorage.getItem("apiwolf.sidebarWidth")).toBe("265");
+  });
+
   it("renders the three-column workspace and switches API scenes", async () => {
     const user = userEvent.setup();
     render(<App />);
@@ -116,6 +150,23 @@ describe("apiwolf desktop UI", () => {
     await user.click(screen.getByRole("button", { name: /Explain this request/i }));
     expect(await screen.findByText(/Explain: POST \/v1\/charges/)).toBeInTheDocument();
     expect(bridge.askPi).toHaveBeenCalledWith(expect.objectContaining({ message: "Explain this request" }));
+  });
+
+  it.each([50, 200])("saves and restores %i%% global zoom", async (zoom) => {
+    const user = userEvent.setup();
+    const view = render(<App />);
+    await user.click(screen.getByTestId("open-settings"));
+    const slider = screen.getByRole("slider", { name: "Zoom" });
+    expect(slider).toHaveAttribute("min", "50");
+    expect(slider).toHaveAttribute("max", "200");
+    expect(slider).toHaveValue("100");
+    fireEvent.change(slider, { target: { value: String(zoom) } });
+    expect(screen.getByTestId("app").style.zoom).toBe("1");
+    await user.click(screen.getByRole("button", { name: "Save changes" }));
+    expect(screen.getByTestId("app").style.zoom).toBe(String(zoom / 100));
+    view.unmount();
+    render(<App />);
+    expect(screen.getByTestId("app").style.zoom).toBe(String(zoom / 100));
   });
 
   it("applies and persists the language and theme settings", async () => {

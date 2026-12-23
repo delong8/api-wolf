@@ -87,6 +87,7 @@ export interface ResponseData {
 export interface AppSettings {
   language: LanguageSetting;
   theme: ThemeSetting;
+  zoom: number;
   systemPrompt: string;
   timeout: string;
   followRedirects: boolean;
