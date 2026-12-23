@@ -13,6 +13,7 @@ export interface AgentApiContext {
 
 export interface AgentAskRequest {
   message: string;
+  systemPrompt?: string;
   api: AgentApiContext;
   env: string;
 }

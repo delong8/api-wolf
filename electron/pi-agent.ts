@@ -106,6 +106,7 @@ export class PiAgent {
       return { reply: buildFallbackReply(request), source: "local", detail: this.lastFailure || undefined };
     }
 
+    const customPrompt = typeof request.systemPrompt === "string" ? request.systemPrompt.trim() : "";
     const args = [
       "--print",
       "--no-session",
@@ -116,8 +117,8 @@ export class PiAgent {
       "--no-context-files",
       "--no-mcp",
       "--no-approve",
-      "--append-system-prompt",
-      SYSTEM_PROMPT,
+      customPrompt ? "--system-prompt" : "--append-system-prompt",
+      customPrompt || SYSTEM_PROMPT,
       "--",
       buildPrompt(request),
     ];

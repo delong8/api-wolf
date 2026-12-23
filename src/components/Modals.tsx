@@ -134,6 +134,14 @@ export function SettingsModal({ draft, onChange, onClose, onSave, t }: SettingsM
           </div>
         </section>
         <section className="settings-section">
+          <div className="settings-section-title">pi agent</div>
+          <label className="setting-name" htmlFor="system-prompt">{t("settings.systemPrompts")}</label>
+          <span className="setting-desc" id="system-prompt-desc">{t("settings.systemPromptsDesc")}</span>
+          <textarea id="system-prompt" aria-describedby="system-prompt-desc" rows={4}
+            value={draft.systemPrompt} placeholder={t("settings.systemPromptsPlaceholder")}
+            onChange={(event) => onChange("systemPrompt", event.currentTarget.value)} />
+        </section>
+        <section className="settings-section">
           <div className="settings-section-title">{t("settings.sectionWorkspace")}</div>
           <div className="setting-row">
             <div className="setting-copy">

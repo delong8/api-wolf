@@ -52,6 +52,23 @@ describe("pi CLI bridge", () => {
     temp = null;
   });
 
+  it("replaces the default role for custom prompts and restores it for blank input", async () => {
+    if (process.platform === "win32") return;
+    temp = mkdtempSync(path.join(tmpdir(), "apiwolf-pi-"));
+    const bin = path.join(temp, "pi");
+    writeFileSync(bin, '#!/bin/sh\nprintf "%s\\n" "$@"\n');
+    chmodSync(bin, 0o755);
+    process.env.PI_BIN = bin;
+    const agent = new PiAgent();
+    const systemPrompt = "Explain HTTP.\nUse short examples.";
+    const custom = await agent.ask({ ...request, systemPrompt });
+    expect(custom.reply).toContain("--system-prompt\n" + systemPrompt + "\n--\n");
+    expect(custom.reply).not.toContain("You are pi agent inside apiwolf");
+    expect(custom.reply).toContain("POST /v1/charges");
+    const reset = await agent.ask({ ...request, systemPrompt: "  \n" });
+    expect(reset.reply).toContain("--append-system-prompt\nYou are pi agent inside apiwolf");
+  });
+
   it("returns CLI output when the pi executable succeeds", async () => {
     if (process.platform === "win32") return;
     temp = mkdtempSync(path.join(tmpdir(), "apiwolf-pi-"));

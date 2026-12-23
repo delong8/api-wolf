@@ -48,7 +48,9 @@ function readStoredSettings(): AppSettings {
   try {
     const raw = localStorage.getItem("apiwolf.settings");
     if (!raw) return DEFAULT_SETTINGS;
-    return { ...DEFAULT_SETTINGS, ...(JSON.parse(raw) as Partial<AppSettings>) };
+    const stored = JSON.parse(raw) as Partial<AppSettings>;
+    const systemPrompt = typeof stored.systemPrompt === "string" ? stored.systemPrompt : "";
+    return { ...DEFAULT_SETTINGS, ...stored, systemPrompt };
   } catch {
     return DEFAULT_SETTINGS;
   }
@@ -366,7 +368,12 @@ export default function App() {
         path: api.path,
         env: envName,
         status: api.sendStatus || 200,
-        settings,
+        settings: {
+          timeout: settings.timeout,
+          followRedirects: settings.followRedirects,
+          verifySSL: settings.verifySSL,
+          autoIdempotency: settings.autoIdempotency,
+        },
       });
       const body = result.body;
       const time = clockNow(locale);
@@ -448,7 +455,7 @@ export default function App() {
     };
     try {
       const [response] = await Promise.all([
-        getBridge().askPi({ message: content, api: contextApi, env: envName }),
+        getBridge().askPi({ message: content, api: contextApi, env: envName, systemPrompt: settings.systemPrompt }),
         wait(650),
       ]);
       if (response.source === "local") {

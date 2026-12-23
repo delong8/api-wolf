@@ -38,6 +38,8 @@ apiwolf-YYMMDD-{COMMIT_SHORT_HASH}-{os}-{arch}.{ext}
 
 ## pi agent
 
+在「全局设置 → pi agent → 系统提示词」中填写自定义角色并保存。下一次调用 pi CLI 时，应用使用 `--system-prompt` 替换默认角色，仍会提供当前请求上下文。清空并保存即可恢复默认行为。提示词保存在本机，不适用于本地规则回复，请勿填写密钥。
+
 主进程会按以下顺序查找 pi CLI：
 
 1. `PI_BIN` 环境变量

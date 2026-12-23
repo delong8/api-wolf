@@ -715,6 +715,12 @@
     .settings-section-title { margin-bottom: 5px; color: #8e98a6; font-size: 8px; font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase; }
     .setting-row { min-height: 42px; display: flex; align-items: center; gap: 14px; padding: 6px 0; border-bottom: 1px solid rgba(255, 255, 255, 0.035); }
     .setting-row:last-child { border-bottom: 0; }
+    #system-prompt {
+      display: block; width: 100%; margin-top: 8px; padding: 8px 10px; resize: vertical;
+      min-height: 60px; border-radius: 6px; border: 1px solid var(--line-strong);
+      background: var(--panel-raised); color: var(--text); font-size: 11px; line-height: 1.5;
+    }
+    #system-prompt::placeholder { color: var(--text-3); }
     .setting-copy { min-width: 0; flex: 1; }
     .setting-name { display: block; color: #d7dce4; font-size: 10.5px; line-height: 1.4; }
     .setting-desc { display: block; margin-top: 1px; color: #626b79; font-size: 8.8px; line-height: 1.45; }

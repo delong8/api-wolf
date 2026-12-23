@@ -87,6 +87,7 @@ export interface ResponseData {
 export interface AppSettings {
   language: LanguageSetting;
   theme: ThemeSetting;
+  systemPrompt: string;
   timeout: string;
   followRedirects: boolean;
   verifySSL: boolean;
@@ -110,7 +111,7 @@ export interface RequestRunPayload {
   path: string;
   env: string;
   status: number;
-  settings: AppSettings;
+  settings: Pick<AppSettings, "timeout" | "followRedirects" | "verifySSL" | "autoIdempotency">;
 }
 
 export interface RequestRunResult {

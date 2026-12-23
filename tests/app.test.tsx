@@ -1,4 +1,4 @@
-import { act, render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import App from "../src/App";
@@ -91,6 +91,21 @@ describe("apiwolf desktop UI", () => {
     const headersTab = within(scene).getByRole("button", { name: /Headers/ });
     expect(headersTab).toHaveClass("active");
     expect(within(scene).getByText("Idempotency-Key", { selector: ".prop-key" })).toBeInTheDocument();
+  });
+
+  it("persists a multiline system prompt and sends it to pi", async () => {
+    const user = userEvent.setup();
+    const bridge = installBridge();
+    const view = render(<App />);
+    const prompt = "Explain HTTP.\nUse short examples.";
+    await user.click(screen.getByTestId("open-settings"));
+    fireEvent.change(screen.getByLabelText("System Prompts"), { target: { value: prompt } });
+    await user.click(screen.getByRole("button", { name: "Save changes" }));
+    view.unmount();
+    render(<App />);
+    await user.click(screen.getByRole("button", { name: /Explain this request/i }));
+    expect(await screen.findByText(/Explain: POST \/v1\/charges/)).toBeInTheDocument();
+    expect(bridge.askPi).toHaveBeenCalledWith(expect.objectContaining({ systemPrompt: prompt }));
   });
 
   it("routes free-form questions to the pi agent bridge", async () => {

@@ -290,6 +290,7 @@ export const INITIAL_HISTORY: HistoryEntry[] = [
 export const DEFAULT_SETTINGS: AppSettings = {
   language: "system",
   theme: "system",
+  systemPrompt: "",
   timeout: "30 seconds",
   followRedirects: true,
   verifySSL: true,
