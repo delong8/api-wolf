@@ -12,6 +12,9 @@ interface IconProps {
 export function Icon({ name, size = 14, strokeWidth = 1.7, className = "" }: IconProps) {
   let content: ReactNode;
   switch (name) {
+    case "info":
+      content = <><circle cx="12" cy="12" r="9" /><path d="M12 11v5M12 7.5v.5" /></>;
+      break;
     case "search":
       content = <><circle cx="11" cy="11" r="7" /><path d="m20 20-3.6-3.6" /></>;
       break;

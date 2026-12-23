@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { buildFallbackReply, type AgentStatus } from "../shared/agent-rules";
 import { DEFAULT_SETTINGS, BASE_GROUPS, ENVIRONMENT_SEED, INITIAL_HISTORY, ZOOM_MIN, ZOOM_MAX } from "./data";
-import { SettingsModal, ResponseModal } from "./components/Modals";
+import { AboutModal, SettingsModal, ResponseModal } from "./components/Modals";
 import { SidebarDivider } from "./components/SidebarDivider";
 import { Icon, JsonBlock, Logo, MethodBadge, RichText, TemplateValue } from "./components/Icon";
 import { getBridge } from "./lib/bridge";
@@ -83,6 +83,8 @@ export default function App() {
   const [settings, setSettings] = useState<AppSettings>(readStoredSettings);
   const [draftSettings, setDraftSettings] = useState<AppSettings>(DEFAULT_SETTINGS);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [aboutOpen, setAboutOpen] = useState(false);
+  const aboutButton = useRef<HTMLButtonElement>(null);
   const [responseData, setResponseData] = useState<ResponseData | null>(null);
   const [toast, setToast] = useState<string | null>(null);
   const [conversations, setConversations] = useState<Record<string, ChatMessage[]>>({});
@@ -562,6 +564,10 @@ export default function App() {
 
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
+      if (aboutOpen) {
+        if (event.key === "Escape") setAboutOpen(false);
+        return;
+      }
       const modifier = event.metaKey || event.ctrlKey;
       if (modifier && event.key.toLowerCase() === "k") {
         event.preventDefault();
@@ -590,7 +596,7 @@ export default function App() {
     };
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [settingsOpen, responseData, selectedApi, activeEnvKey, settings]);
+  }, [aboutOpen, settingsOpen, responseData, selectedApi, activeEnvKey, settings]);
 
   useEffect(() => () => {
     if (toastTimer.current) clearTimeout(toastTimer.current);
@@ -598,26 +604,17 @@ export default function App() {
 
   return (
     <div className="app" data-testid="app" style={{ zoom: settings.zoom / 100 }}>
-      <aside id="sidebar" className="sidebar">
+      <aside id="sidebar" className="sidebar" inert={aboutOpen}>
         <SidebarDivider label={t("app.resizeSidebar")} zoom={settings.zoom / 100} />
         <div className="brand" title={appInfo ? `apiwolf ${appInfo.versionLabel}` : "apiwolf"}>
           <Logo />
-          <div className="brand-lockup">
-            <span className="brand-name">apiwolf</span>
-            <span className="brand-beta">BETA</span>
-          </div>
+          <span className="brand-name">apiwolf</span>
+          <button ref={aboutButton} className="icon-btn" title={t("about.title")} aria-label={t("about.title")} aria-haspopup="dialog" onClick={() => setAboutOpen(true)}>
+            <Icon name="info" size={15} />
+          </button>
           <button className="icon-btn" title={t("app.globalSettings")} aria-label={t("app.globalSettings")} onClick={openSettings}>
             <Icon name="settings" size={14} />
           </button>
-        </div>
-
-        <div className="workspace">
-          <div className="workspace-avatar">A</div>
-          <div className="workspace-copy">
-            <span>Atlas Labs</span>
-            <small>{t("app.workspaceSubtitle")}</small>
-          </div>
-          <span className="workspace-plan">PRO</span>
         </div>
 
         <div className="search-wrap">
@@ -686,19 +683,10 @@ export default function App() {
             <span>{t("app.globalSettings")}</span>
             <kbd>⌘,</kbd>
           </button>
-          <div className="identity">
-            <div className="avatar">WL</div>
-            <div className="identity-copy">
-              <span className="identity-name">Will Lin</span>
-              <span className="identity-sub">{t("app.proWorkspace")}</span>
-            </div>
-            <span className="sync-pill"><i />{t("app.synced")}</span>
-          </div>
-          <div className="build-label" title={t("app.releaseVersion")}>v{appInfo?.versionLabel ?? "dev"}</div>
         </div>
       </aside>
 
-      <main className="center">
+      <main className="center" inert={aboutOpen}>
         <div className="center-scroll scene-enter" data-testid="api-scene" key={selectedApi.id}>
           <div className="crumbs-row">
             <div className="crumbs">
@@ -951,7 +939,7 @@ export default function App() {
         </section>
       </main>
 
-      <aside id="rail" className="rail">
+      <aside id="rail" className="rail" inert={aboutOpen}>
         <SidebarDivider side="right" label={t("app.resizeRail")} zoom={settings.zoom / 100} />
         <div className="rail-top">
           <div className="rail-heading">
@@ -1022,7 +1010,6 @@ export default function App() {
                 );
               })}
             </div>
-            <div className="env-foot"><Icon name="lock" size={10} />{t("rail.encrypted")}</div>
           </div>
         </div>
 
@@ -1068,6 +1055,7 @@ export default function App() {
         </section>
       </aside>
 
+      {aboutOpen && <AboutModal info={appInfo} t={t} onClose={() => setAboutOpen(false)} trigger={aboutButton} />}
       {settingsOpen && (
         <SettingsModal
           draft={draftSettings}

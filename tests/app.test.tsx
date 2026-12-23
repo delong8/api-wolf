@@ -45,6 +45,23 @@ describe("apiwolf desktop UI", () => {
     installBridge();
   });
 
+  it("shows application details and returns focus when About closes", async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    const button = screen.getByRole("button", { name: "About" });
+    await user.click(button);
+    const dialog = within(screen.getByRole("dialog", { name: "About" }));
+    for (const value of ["0.1.0", "261206-abc1234", "macOS", "MIT", "Repository"]) {
+      expect(dialog.getByText(value)).toBeInTheDocument();
+    }
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(button).toHaveFocus();
+    await user.click(button);
+    await user.click(screen.getByRole("button", { name: "Close About" }));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+
   it("resizes the sidebar at the active zoom, remembers it and resets on double-click", () => {
     localStorage.setItem("apiwolf.settings", JSON.stringify({ zoom: 150 }));
     const view = render(<App />);
@@ -84,7 +101,8 @@ describe("apiwolf desktop UI", () => {
     render(<App />);
 
     expect(screen.getByText("apiwolf")).toBeInTheDocument();
-    expect(screen.getByText("Atlas Labs")).toBeInTheDocument();
+    expect(screen.queryByText("Atlas Labs")).not.toBeInTheDocument();
+    expect(screen.queryByText("PRO")).not.toBeInTheDocument();
     expect(screen.getByText("Environment")).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Create charge" })).toBeInTheDocument();
 

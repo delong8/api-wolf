@@ -129,33 +129,9 @@
       display: flex; align-items: center; gap: 9px;
     }
     .logo { width: 29px; height: 29px; display: block; filter: drop-shadow(0 5px 10px rgba(255, 106, 61, 0.13)); }
-    .brand-lockup { display: flex; align-items: center; gap: 7px; min-width: 0; }
     .brand-name { font-size: 15px; font-weight: 650; letter-spacing: -0.035em; color: #f6f7fa; }
-    .brand-beta {
-      font-family: var(--mono); font-size: 7px; font-weight: 500; letter-spacing: 0.07em;
-      color: #ffae92; background: rgba(255, 106, 61, 0.09);
-      border: 1px solid rgba(255, 106, 61, 0.14); border-radius: 3px; padding: 2px 4px;
-    }
-    .brand .icon-btn { margin-left: auto; }
-    .workspace {
-      margin: 0 12px 11px; padding: 7px 9px; flex: none;
-      display: flex; align-items: center; gap: 9px;
-      border: 1px solid rgba(255, 255, 255, 0.065); border-radius: 9px;
-      background: linear-gradient(180deg, rgba(255, 255, 255, 0.027), rgba(255, 255, 255, 0.008));
-    }
-    .workspace-avatar {
-      width: 23px; height: 23px; border-radius: 6px; display: grid; place-items: center;
-      font-size: 10px; font-weight: 650; color: #f2b59f;
-      background: linear-gradient(145deg, #2b211e, #1a1718); border: 1px solid rgba(255, 155, 121, 0.16);
-    }
-    .workspace-copy { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
-    .workspace-copy span { font-size: 10.5px; font-weight: 550; color: #dfe3e9; }
-    .workspace-copy small { font-size: 8.5px; color: var(--text-3); }
-    .workspace-plan {
-      margin-left: auto; font-family: var(--mono); font-size: 7.5px; font-weight: 500;
-      letter-spacing: 0.06em; color: #aeb6c4; background: rgba(255, 255, 255, 0.05);
-      border-radius: 3px; padding: 2px 4px;
-    }
+    .brand .icon-btn:first-of-type { margin-left: auto; }
+    .brand .icon-btn + .icon-btn { margin-left: -6px; }
     .search-wrap { margin: 0 12px 12px; flex: none; position: relative; }
     .search-icon { position: absolute; left: 10px; top: 50%; transform: translateY(-50%); color: #6f7786; pointer-events: none; }
     .search-input {
@@ -216,17 +192,6 @@
     }
     .settings-row:hover { color: #d8dde5; background: rgba(255, 255, 255, 0.035); border-color: rgba(255, 255, 255, 0.04); }
     .settings-row kbd { margin-left: auto; font-size: 8px; background: transparent; border-color: transparent; color: #5d6572; }
-    .identity { margin-top: 7px; padding: 8px 6px 0; display: flex; align-items: center; gap: 8px; border-top: 1px solid rgba(255, 255, 255, 0.045); }
-    .avatar {
-      width: 25px; height: 25px; flex: none; border-radius: 50%; display: grid; place-items: center;
-      font-size: 8.5px; font-weight: 650; letter-spacing: 0.02em; color: #1c130f;
-      background: linear-gradient(145deg, #ffc0a7, #ff8058);
-    }
-    .identity-copy { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
-    .identity-name { color: #cdd3dd; font-size: 10px; font-weight: 500; }
-    .identity-sub { color: #5d6572; font-size: 8.5px; }
-    .sync-pill { margin-left: auto; display: inline-flex; align-items: center; gap: 4px; font-size: 8px; color: #687180; }
-    .sync-pill i { width: 4px; height: 4px; border-radius: 50%; background: var(--green); box-shadow: 0 0 0 3px rgba(94, 230, 168, 0.06); }
 
     /* Center */
     .center { display: flex; flex-direction: column; min-width: 0; overflow: hidden; }
@@ -650,11 +615,6 @@
     .var-row:hover .var-actions, .var-actions.always { opacity: 1; }
     .var-action { width: 18px; height: 18px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 4px; background: transparent; color: #5f6876; cursor: pointer; }
     .var-action:hover { color: #d4d9e1; background: rgba(255, 255, 255, 0.055); }
-    .env-foot {
-      height: 31px; padding: 0 11px; display: flex; align-items: center; gap: 5px;
-      border-top: 1px solid rgba(255, 255, 255, 0.04); color: #58616f; font-size: 8px;
-    }
-    .env-foot .icon { color: #658977; }
 
     /* History */
     .history { flex: 1; min-height: 0; display: flex; flex-direction: column; padding-top: 14px; }
@@ -706,6 +666,11 @@
       background: #101319; box-shadow: 0 32px 90px rgba(0, 0, 0, 0.58);
       animation: modal-in 0.2s cubic-bezier(0.2, 0.8, 0.2, 1) both;
     }
+    .about-modal { width: min(390px, 100%); }
+    .about-details { display: grid; grid-template-columns: auto 1fr; gap: 12px 20px; margin: 0; font-size: 11px; }
+    .about-details dt { color: var(--text-2); }
+    .about-details dd { margin: 0; text-align: right; overflow-wrap: anywhere; user-select: text; }
+    .about-details a { color: var(--accent); }
     .modal-head { flex: none; display: flex; align-items: flex-start; gap: 10px; padding: 17px 18px 15px; border-bottom: 1px solid var(--line); }
     .modal-icon { width: 29px; height: 29px; flex: none; display: grid; place-items: center; border-radius: 7px; color: #ffad90; background: rgba(255, 106, 61, 0.075); border: 1px solid rgba(255, 106, 61, 0.1); }
     .modal-title-wrap { min-width: 0; flex: 1; }
@@ -849,7 +814,6 @@
     html[data-theme="light"] .rail { background: rgba(249, 247, 242, 0.96); }
     html[data-theme="light"] .sidebar-footer { background: rgba(246, 242, 236, 0.72); }
     html[data-theme="light"] .brand-name,
-    html[data-theme="light"] .workspace-copy span,
     html[data-theme="light"] .api-title,
     html[data-theme="light"] .url-path,
     html[data-theme="light"] .request-tab.active,
@@ -863,10 +827,6 @@
     html[data-theme="light"] .resp-tab.active,
     html[data-theme="light"] .setting-name,
     html[data-theme="light"] .toast { color: var(--text); }
-    html[data-theme="light"] .brand-beta { color: #b7421d; background: rgba(255, 106, 61, 0.10); border-color: rgba(255, 106, 61, 0.18); }
-    html[data-theme="light"] .workspace { border-color: var(--line); background: linear-gradient(180deg, #ffffff, #fbf8f4); }
-    html[data-theme="light"] .workspace-avatar { color: #b7421d; background: linear-gradient(145deg, #fff5ef, #fbe8de); border-color: rgba(255, 106, 61, 0.2); }
-    html[data-theme="light"] .workspace-plan { color: var(--text-2); background: rgba(35, 29, 24, 0.055); }
     html[data-theme="light"] .env-badge { color: #b7421d; background: rgba(255, 106, 61, 0.10); border-color: rgba(255, 106, 61, 0.18); }
     html[data-theme="light"] .search-input { color: var(--text); background: #ffffff; border-color: var(--line); }
     html[data-theme="light"] .search-input::placeholder { color: var(--text-3); }
@@ -882,10 +842,6 @@
     html[data-theme="light"] .api-item.active { color: var(--text); border-color: rgba(255, 106, 61, 0.22); background: linear-gradient(90deg, rgba(255, 106, 61, 0.15), rgba(255, 106, 61, 0.045)); }
     html[data-theme="light"] .settings-row { color: var(--text-2); }
     html[data-theme="light"] .settings-row:hover { color: var(--text); background: rgba(35, 29, 24, 0.045); border-color: rgba(35, 29, 24, 0.06); }
-    html[data-theme="light"] .identity { border-top-color: var(--line); }
-    html[data-theme="light"] .identity-name { color: var(--text); }
-    html[data-theme="light"] .identity-sub,
-    html[data-theme="light"] .sync-pill { color: var(--text-3); }
     html[data-theme="light"] .crumbs,
     html[data-theme="light"] .save-state { color: var(--text-3); }
     html[data-theme="light"] .crumbs .crumb-icon,
@@ -985,7 +941,6 @@
     html[data-theme="light"] .var-value.secret { color: var(--text-3); }
     html[data-theme="light"] .var-action { color: var(--text-3); }
     html[data-theme="light"] .var-action:hover { color: var(--text); background: rgba(35, 29, 24, 0.06); }
-    html[data-theme="light"] .env-foot { color: var(--text-3); border-top-color: var(--line); }
     html[data-theme="light"] .history-filters { background: #f1ece6; border-color: var(--line); }
     html[data-theme="light"] .hf-btn { color: var(--text-3); }
     html[data-theme="light"] .hf-btn:hover { color: var(--text); }
@@ -1071,7 +1026,6 @@
     @media (max-height: 760px) {
       .chat { flex-basis: 258px; margin-bottom: 13px; }
       .brand { height: 57px; }
-      .workspace { margin-bottom: 8px; }
       .rail-top { padding-top: 13px; }
       .history { padding-top: 11px; }
     }

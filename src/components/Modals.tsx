@@ -1,15 +1,48 @@
-import { useState, type ReactNode } from "react";
-import type { AppSettings, ResponseData, SettingsKey } from "../types";
+import { useEffect, useState, type ReactNode, type RefObject } from "react";
+import type { AppInfo, AppSettings, ResponseData, SettingsKey } from "../types";
+import pkg from "../../package.json";
 import { ZOOM_MIN, ZOOM_MAX } from "../data";
 import type { Translator, UiLocale } from "../lib/i18n";
 import { byteSize, copyToClipboard, statusLabel } from "../lib/utils";
 import { Icon, JsonBlock, MethodBadge, Switch } from "./Icon";
 
-function ModalShell({ children, onClose, className = "" }: { children: ReactNode; onClose: () => void; className?: string }) {
+function ModalShell({ children, onClose, className = "", label }: { children: ReactNode; onClose: () => void; className?: string; label?: string }) {
   return (
     <div className="overlay" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}>
-      <div className={`modal ${className}`} role="dialog" aria-modal="true">{children}</div>
+      <div className={`modal ${className}`} role="dialog" aria-label={label} aria-modal="true">{children}</div>
     </div>
+  );
+}
+
+export function AboutModal({ info, t, onClose, trigger }: {
+  info: AppInfo | null;
+  t: Translator;
+  onClose: () => void;
+  trigger: RefObject<HTMLButtonElement | null>;
+}) {
+  useEffect(() => () => trigger.current?.focus(), [trigger]);
+  const platform = info?.platform === "darwin" ? "macOS" : info?.platform === "win32" ? "Windows" : info?.platform;
+  const repository = "repository" in pkg ? pkg.repository : null;
+  const url = typeof repository === "string" && repository.startsWith("https://") ? repository : null;
+  return (
+    <ModalShell className="about-modal" label={t("about.title")} onClose={onClose}>
+      <div className="modal-head">
+        <div className="modal-icon"><Icon name="info" size={16} /></div>
+        <div className="modal-title-wrap">
+          <h2 className="modal-title">{t("about.title")} apiwolf</h2>
+          <p className="modal-sub">{t("about.description")}</p>
+        </div>
+        <button autoFocus className="icon-btn modal-close" onClick={onClose} aria-label={t("about.close")}><Icon name="x" /></button>
+      </div>
+      <dl className="modal-body about-details">
+        <dt>{t("about.version")}</dt><dd>{info?.appVersion || pkg.version}</dd>
+        <dt>{t("about.build")}</dt><dd>{info?.versionLabel || "dev"}</dd>
+        {platform && <><dt>{t("about.platform")}</dt><dd>{[platform, info?.arch].filter(Boolean).join(" · ")}</dd></>}
+        <dt>{t("about.license")}</dt><dd>{pkg.license}</dd>
+        <dt>{t("about.repository")}</dt>
+        <dd>{url ? <a href={url} target="_blank" rel="noopener noreferrer">{url}</a> : t("about.unset")}</dd>
+      </dl>
+    </ModalShell>
   );
 }
 
@@ -153,7 +186,7 @@ export function SettingsModal({ draft, onChange, onClose, onSave, t }: SettingsM
             onChange={(event) => onChange("systemPrompt", event.currentTarget.value)} />
         </section>
         <section className="settings-section">
-          <div className="settings-section-title">{t("settings.sectionWorkspace")}</div>
+          <div className="settings-section-title">{t("settings.sectionGeneral")}</div>
           <div className="setting-row">
             <div className="setting-copy">
               <span className="setting-name">{t("settings.saveHistory")}</span>

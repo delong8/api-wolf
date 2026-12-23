@@ -53,15 +53,6 @@ html[data-platform="darwin"] select {
   box-shadow: 0 0 0 3px rgba(245, 198, 90, 0.09), 0 0 8px rgba(245, 198, 90, 0.35);
 }
 
-.build-label {
-  padding: 7px 2px 0;
-  color: var(--text-4);
-  font: 8px var(--mono);
-  letter-spacing: 0.035em;
-  text-align: right;
-  opacity: 0.86;
-}
-
 .history-item:focus-visible,
 .api-item:focus-visible,
 .suggestion:focus-visible {
